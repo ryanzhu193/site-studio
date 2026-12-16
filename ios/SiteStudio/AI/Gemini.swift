@@ -53,7 +53,7 @@ struct GeminiInterpreter: Interpreter {
         var errorDescription: String? {
             switch status {
             case 400 where message.lowercased().contains("api key"), 401, 403:
-                return "The Google AI key wasn't accepted. Check it in Settings (it starts with AIza)."
+                return "The Google AI key wasn't accepted. Check it in Settings (it starts with AIza or AQ.)."
             case 429:
                 return "You've reached Google's free limit for now. Wait a minute and try again; the daily limit resets each day."
             case 500...:

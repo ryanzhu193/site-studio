@@ -37,7 +37,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    SecureField("AIza…", text: $settings.geminiKey)
+                    SecureField("AIza… or AQ.…", text: $settings.geminiKey)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     if !settings.geminiModel.isEmpty {
                         LabeledContent("Model", value: settings.geminiModel)

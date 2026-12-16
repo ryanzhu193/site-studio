@@ -26,7 +26,7 @@ const ANTHROPIC_MODELS = [
 export const PROVIDERS = {
   gemini: {
     label: "Google Gemini (free)",
-    keyPlaceholder: "AIza...",
+    keyPlaceholder: "AIza... or AQ....",
     keyHint: 'Free from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>, no card needed. On the free tier Google may read requests to improve its products, so don\'t type anything private.',
     models: [{ id: "auto", label: "Automatic (best free model)", price: { in: 0, out: 0, cacheRead: 0 } }],
     defaultModel: "auto",
@@ -207,7 +207,7 @@ function explainGemini(err) {
   if (err?.name === "AbortError" || /abort/i.test(String(err?.message))) return new AIError("Cancelled.");
   const status = err?.status;
   const msg = String(err?.message || err);
-  if (status === 400 && /api key/i.test(msg)) return new AIError("The Google AI key was not accepted. Check it in Settings (it should start with AIza).");
+  if (status === 400 && /api key/i.test(msg)) return new AIError("The Google AI key was not accepted. Check it in Settings (it starts with AIza or AQ.).");
   if (status === 401 || status === 403) return new AIError("The Google AI key was not accepted, or it isn't allowed to use this model. Check it in Settings.");
   if (status === 404) return new AIError("That Google AI model wasn't found. Choose Automatic in Settings.", { retryable: true });
   if (status === 429) return new AIError("You've reached Google's free limit for now. Wait a minute and try again. If it keeps happening, the daily limit is used up; it resets each day.", { retryable: true });

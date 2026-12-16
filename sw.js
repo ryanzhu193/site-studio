@@ -1,7 +1,7 @@
 // Lets Site Studio open quickly and look like an app. It always tries the
 // network first, so updates to the app arrive straight away, and only falls
 // back to the saved copy when offline. It never touches GitHub or AI requests.
-const CACHE = "site-studio-v2";
+const CACHE = "site-studio-v3";
 const SHELL = ["./", "index.html", "app.css?v=2", "app.js?v=2", "ai.js", "github.js", "prompt.js", "edits.js", "anthropic-sdk.js", "gemini-sdk.js", "manifest.webmanifest", "icon-192.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {

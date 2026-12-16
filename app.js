@@ -5,7 +5,7 @@ import { GitHub, GitHubError, bytesToB64 } from "./github.js";
 import { RESPONSE_SCHEMA, buildSystem, buildSiteBlock, buildRequestText } from "./prompt.js";
 import { applyOption, buildPreview, pagesFor, renderDiff } from "./edits.js";
 
-const APP_VERSION = "1.1";
+const APP_VERSION = "1.2";
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
