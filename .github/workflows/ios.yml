@@ -4,8 +4,6 @@ on:
   push:
     branches: [main, "claude/**"]
     paths: ["ios/**", ".github/workflows/ios.yml"]
-  pull_request:
-    paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +11,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    # macos-26-intel: GitHub's free Intel Macs with Xcode 26. The Apple-chip Macs (macos-26) were too busy.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -51,7 +51,7 @@ jobs:
           path: ios/SiteStudio.ipa
 
       - name: Publish as the latest download
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
