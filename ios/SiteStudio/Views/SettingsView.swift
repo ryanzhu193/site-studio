@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var studio: Studio
+    @EnvironmentObject var localModel: LocalModelStore
+    @State private var confirmDeleteModel = false
     @State private var testing = false
     @State private var results: [String] = []
     @State private var confirmForget = false
@@ -33,7 +35,26 @@ struct SettingsView: View {
                 } header: {
                     Text("Understanding your requests")
                 } footer: {
-                    Text("Automatic uses Apple Intelligence when this device has it (free, private, works offline), and forms otherwise. Google Gemini is only used when you turn on its switch for a request, or choose it here.")
+                    Text("Automatic uses Apple Intelligence when this device has it, then the downloaded AI if you've downloaded it, and forms otherwise. All of these are free and stay on the device. Google Gemini is only used when you turn on its switch for a request, or choose it here.")
+                }
+
+                if LocalModelInfo.isBuiltIn {
+                    Section {
+                        if localModel.isDownloaded {
+                            LabeledContent("Downloaded AI", value: "Ready")
+                            Button("Delete it to free 1.1 GB", role: .destructive) { confirmDeleteModel = true }
+                        } else if let p = localModel.progress {
+                            ProgressView(value: p) { Text("Downloading… \(Int(p * 100))%") }
+                            Button("Stop download", role: .destructive) { localModel.cancel() }
+                        } else {
+                            Button("Download (\(LocalModelInfo.displayName))") { localModel.download() }
+                        }
+                        if let e = localModel.error { Text(e).font(.footnote).foregroundStyle(.red) }
+                    } header: {
+                        Text("AI that runs on this device (optional)")
+                    } footer: {
+                        Text("For the iPad, which has no Apple Intelligence. Download it once on Wi-Fi with the app open; keep the screen on. After that it is free, private and works offline, but slower: about half a minute to a minute per request.")
+                    }
                 }
 
                 Section {
@@ -66,6 +87,11 @@ struct SettingsView: View {
             }
             .studioBackground()
             .navigationTitle("Settings")
+            .confirmationDialog("Delete the downloaded AI?", isPresented: $confirmDeleteModel) {
+                Button("Delete", role: .destructive) { localModel.delete() }
+            } message: {
+                Text("You can download it again any time.")
+            }
             .confirmationDialog("Remove both keys from this device?", isPresented: $confirmForget) {
                 Button("Forget my keys", role: .destructive) { settings.forgetKeys(); results = [] }
             }
@@ -101,6 +127,7 @@ struct SettingsView: View {
                 results.append("✗ Gemini: \(error.localizedDescription)")
             }
         }
+        if localModel.isDownloaded { results.append("✓ Downloaded AI: ready on this device.") }
         if let reason = AppleAI.unavailableReason {
             results.append("Apple Intelligence: \(reason)")
         } else {

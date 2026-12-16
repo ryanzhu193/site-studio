@@ -36,13 +36,18 @@ final class Studio: ObservableObject {
             return NoInterpreter()
         case .gemini:
             return settings.geminiKey.isEmpty ? NoInterpreter() : gemini
+        case .local:
+            return localReady ? LocalInterpreter() : NoInterpreter()
         case .apple, .automatic:
             #if canImport(FoundationModels)
             if #available(iOS 26.0, *), AppleAI.isAvailable { return AppleInterpreter() }
             #endif
+            if settings.engine == .automatic && localReady { return LocalInterpreter() }
             return NoInterpreter()
         }
     }
+
+    var localReady: Bool { LocalModelInfo.isBuiltIn && LocalModelInfo.isDownloaded }
 
     var hasGeminiKey: Bool { !settings.geminiKey.trimmingCharacters(in: .whitespaces).isEmpty }
 

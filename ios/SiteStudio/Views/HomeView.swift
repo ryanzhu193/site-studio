@@ -65,7 +65,7 @@ struct HomeView: View {
     private var noAICard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Describing changes in your own words needs AI.").font(.subheadline.weight(.semibold))
-            Text(AppleAI.unavailableReason.map { "\($0) Pick a change from the list below, or add a free Google Gemini key in Settings to use its switch." } ?? "Pick a change from the list below.")
+            Text(AppleAI.unavailableReason.map { "\($0) Pick a change from the list below. To describe changes in your own words, download the on-device AI in Settings, or add a free Google Gemini key." } ?? "Pick a change from the list below.")
                 .font(.subheadline).foregroundStyle(Theme.soft)
         }
         .card()
@@ -130,6 +130,12 @@ struct HomeView: View {
             }
             .buttonStyle(PillButtonStyle())
             .disabled(working || !studio.canDescribe || request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .safeAreaInset(edge: .bottom) {
+            if working && studio.interpreter is LocalInterpreter {
+                Text("The on-device AI is thinking. This can take up to a minute.")
+                    .font(.caption).foregroundStyle(Theme.soft).padding(.top, 6)
+            }
         }
         .card()
         .onChange(of: photoItems) { _, items in

@@ -3,3 +3,6 @@ ios/*.xcodeproj/
 ios/Payload/
 ios/*.ipa
 ios/build.log
+ios/Frameworks/
+ios/llama.zip
+ios/llama-unzipped/

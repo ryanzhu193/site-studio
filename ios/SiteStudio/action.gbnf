@@ -1,0 +1,6 @@
+root ::= "{" ws "\"kind\":" ws kind "," ws "\"target\":" ws string "," ws "\"date\":" ws string "," ws "\"city\":" ws string "," ws "\"venue\":" ws string "," ws "\"programme\":" ws list "," ws "\"ensemble\":" ws string "," ws "\"ticketsUrl\":" ws string "," ws "\"url\":" ws string "," ws "\"title\":" ws string "," ws "\"subtitle\":" ws string "," ws "\"instruction\":" ws string "," ws "\"file\":" ws string "," ws "\"group\":" ws string "," ws "\"label\":" ws string "," ws "\"note\":" ws string ws "}"
+kind ::= "\"addPerformance\"" | "\"editPerformance\"" | "\"removePerformance\"" | "\"movePastPerformances\"" | "\"addRecording\"" | "\"removeRecording\"" | "\"editText\"" | "\"replacePhoto\"" | "\"addDocument\"" | "\"updateDocument\"" | "\"unsupported\""
+list ::= "[" ws ( string ( "," ws string )* )? ws "]"
+string ::= "\"" char* "\""
+char ::= [^"\\\x7F\x00-\x1F] | "\\" ["\\/bfnrt]
+ws ::= [ \t\n]{0,2}
