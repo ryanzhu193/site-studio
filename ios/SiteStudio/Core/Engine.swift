@@ -102,8 +102,11 @@ extension Date {
         f.dateFormat = "EEEE d MMMM yyyy"
         return f.string(from: self)
     }
+}
 
-    // MARK: Media kit (mediakit.js)
+// MARK: Media kit (mediakit.js)
+
+extension Engine {
 
     func kitBios(_ mediaKitHTML: String) throws -> [KitBio] {
         try JSONDecoder().decode([KitBio].self, from: call("kitBios", [mediaKitHTML], in: "MediaKit"))
