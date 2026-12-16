@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Test the editing engine
-        run: node ios/tests/engine-test.cjs
+        run: node ios/tests/engine-test.cjs && node ios/tests/mediakit-test.cjs
 
       - name: Download llama.cpp (runs the on-device AI)
         working-directory: ios

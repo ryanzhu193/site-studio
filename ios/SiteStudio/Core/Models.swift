@@ -211,3 +211,24 @@ struct OutsideLink: Codable, Hashable {
     var youtubeId: String
     var form: Bool
 }
+
+// Media kit biographies (mediakit.js).
+struct KitBio: Codable, Hashable, Identifiable {
+    var id: String { docx }
+    var label: String
+    var docx: String
+    var pdf: String
+}
+
+struct BioText: Codable {
+    var title: String
+    var paragraphs: [String]
+}
+
+struct BioUpdate: Codable {
+    var title: String
+    var words: Int
+    var oldWords: Int
+    var docx: String
+    var pdfHtml: String
+}

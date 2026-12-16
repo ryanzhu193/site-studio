@@ -213,6 +213,57 @@ final class Studio: ObservableObject {
         return pr
     }
 
+    /// Saves any set of file changes as a proposed change (pull request) on a new branch.
+    func proposeChanges(_ changes: [String: FileChange], title: String, body: String, slug: String, status: @escaping (String) -> Void) async throws -> PullRequest {
+        guard let site else { throw StudioError("Your website hasn't been read yet.") }
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyyMMdd-HHmmss"
+        let pr = try await settings.github.propose(site: site, changes: changes, title: title, body: body, branchName: "studio/\(stamp.string(from: Date()))-\(slug)", status: status)
+        await refreshPending()
+        return pr
+    }
+
+    // MARK: Media kit biographies
+
+    /// The biographies listed on the Media Kit page.
+    var kitBios: [KitBio] {
+        guard let html = site?.text["media-kit.html"] else { return [] }
+        return (try? engine?.kitBios(html)) ?? []
+    }
+
+    /// Downloads a biography's Word file and reads its paragraphs.
+    func loadBio(_ bio: KitBio) async throws -> (docx: String, text: BioText) {
+        guard let site, let engine else { throw StudioError("Your website hasn't been read yet.") }
+        let docx = try await settings.github.fileBase64(bio.docx, ref: site.sha)
+        return (docx, try engine.readBio(docx: docx))
+    }
+
+    func countWords(_ paragraphs: [String]) -> Int { engine?.countWords(paragraphs) ?? 0 }
+
+    /// Builds the new Word file, PDF and Media Kit label for an edited biography.
+    func makeBioDraft(_ bio: KitBio, docx: String, paragraphs: [String]) throws -> BioDraft {
+        guard let engine else { throw StudioError("The editing engine isn't running.") }
+        let update = try engine.updateBio(docx: docx, paragraphs: paragraphs)
+        let pdf = PDFMaker.letterPDF(html: update.pdfHtml)
+        var kit: String?
+        if let html = site?.text["media-kit.html"] {
+            let relabelled = try engine.relabelKit(html, docx: bio.docx, words: update.words)
+            if relabelled != html { kit = relabelled }
+        }
+        return BioDraft(bio: bio, update: update, pdf: pdf, mediaKitHTML: kit)
+    }
+
+    func proposeBio(_ draft: BioDraft, status: @escaping (String) -> Void) async throws -> PullRequest {
+        let name = draft.bio.label.replacingOccurrences(of: #"\s*\(\d+ words\)"#, with: "", options: .regularExpression)
+        let title = "Update the \(name.lowercased()) in the media kit (\(draft.update.words) words)"
+        var body = "**Made in the Site Studio app.**\n\n**What changes:** the \(name.lowercased()) was edited. "
+        body += "Its Word file and PDF were rebuilt in the existing layout (\(draft.update.oldWords) words before, \(draft.update.words) now)"
+        body += draft.mediaKitHTML == nil ? ".\n" : ", and the word count on the Media Kit page was updated.\n"
+        body += "\nFiles: \(draft.changes.keys.sorted().joined(separator: ", "))"
+        return try await proposeChanges(draft.changes, title: title, body: body, slug: "media-kit-bio", status: status)
+    }
+
     func publish(_ pr: PullRequest) async throws {
         try await settings.github.publish(pr)
         self.site = nil // read the site again next time
