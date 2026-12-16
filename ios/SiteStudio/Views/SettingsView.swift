@@ -5,6 +5,8 @@ struct SettingsView: View {
     @EnvironmentObject var studio: Studio
     @EnvironmentObject var localModel: LocalModelStore
     @State private var confirmDeleteModel = false
+    @State private var backupFile: URL?
+    @State private var backingUp = false
     @State private var testing = false
     @State private var results: [String] = []
     @State private var confirmForget = false
@@ -80,6 +82,28 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    if let backupFile {
+                        ShareLink(item: backupFile) { Label("Save the backup (\(backupFile.lastPathComponent))", systemImage: "square.and.arrow.down") }
+                    }
+                    Button {
+                        Task { await makeBackup() }
+                    } label: { HStack { Label("Back up my website", systemImage: "externaldrive"); if backingUp { Spacer(); ProgressView() } } }
+                    .disabled(backingUp || !settings.hasGitHub)
+                } header: {
+                    Text("Backup")
+                } footer: {
+                    Text("Makes one .zip file with every file of your website. Tap Save the backup, then Save to Files, and choose iCloud Drive to keep a copy away from GitHub.")
+                }
+
+                if let expiry = AppExpiry.date {
+                    Section {
+                        LabeledContent("Works until", value: expiry.formatted(date: .abbreviated, time: .shortened))
+                    } header: { Text("SideStore") } footer: {
+                        Text("Apps from SideStore need refreshing every 7 days. You'll get a reminder the day before. Open SideStore and tap Refresh All.")
+                    }
+                }
+
+                Section {
                     Button("Forget my keys", role: .destructive) { confirmForget = true }
                 } footer: {
                     Text("Site Studio \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
@@ -96,6 +120,13 @@ struct SettingsView: View {
                 Button("Forget my keys", role: .destructive) { settings.forgetKeys(); results = [] }
             }
         }
+    }
+
+    private func makeBackup() async {
+        backingUp = true
+        defer { backingUp = false }
+        do { backupFile = try await settings.github.backup() }
+        catch { results = ["✗ Backup: \(error.localizedDescription)"] }
     }
 
     private func test() async {

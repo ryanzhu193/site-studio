@@ -6,6 +6,7 @@ struct SiteStudioApp: App {
     @StateObject private var settings: AppSettings
     @StateObject private var studio: Studio
     @StateObject private var localModel = LocalModelStore()
+    @StateObject private var inbox = Inbox()
 
     init() {
         let settings = AppSettings()
@@ -19,6 +20,7 @@ struct SiteStudioApp: App {
                 .environmentObject(settings)
                 .environmentObject(studio)
                 .environmentObject(localModel)
+                .environmentObject(inbox)
                 .tint(Theme.ink)
         }
     }
@@ -28,6 +30,7 @@ struct RootView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var studio: Studio
     @EnvironmentObject var localModel: LocalModelStore
+    @EnvironmentObject var inbox: Inbox
     @State private var tab = 0
 
     var body: some View {
@@ -43,7 +46,12 @@ struct RootView: View {
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(2)
         }
+        .onOpenURL { url in
+            inbox.receive(url, studio: studio)
+            tab = 0
+        }
         .task {
+            await AppExpiry.scheduleReminder()
             if !settings.hasGitHub { tab = 2 }
             await studio.loadSite()
             await studio.refreshPending()

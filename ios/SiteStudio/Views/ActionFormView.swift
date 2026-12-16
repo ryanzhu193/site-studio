@@ -176,6 +176,9 @@ struct ActionFormView: View {
         Section {
             TextField("YouTube link", text: $draft.url)
                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button {
+                if let link = Clipboard.youTubeLink() { draft.url = link } else { problems = ["There's no YouTube link on the clipboard. In YouTube, tap Share, then Copy link."] }
+            } label: { Label("Paste the link I copied", systemImage: "doc.on.clipboard") }
         } footer: {
             Text("In the YouTube app, tap Share, then Copy link, and paste it here.")
         }
