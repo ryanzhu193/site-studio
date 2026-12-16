@@ -17,11 +17,15 @@ final class Engine {
             self?.lastError = exception?.toString()
         }
         context.evaluateScript(source)
+        if let kitURL = Bundle.main.url(forResource: "mediakit", withExtension: "js"),
+           let kit = try? String(contentsOf: kitURL, encoding: .utf8) {
+            context.evaluateScript(kit)
+        }
         if let lastError { throw StudioError("The editing engine failed to load: \(lastError)") }
     }
 
     /// Calls SiteEngine.<function>(...args) with JSON arguments and returns the JSON result.
-    private func call(_ function: String, _ args: [Any]) throws -> Data {
+    private func call(_ function: String, _ args: [Any], in object: String = "SiteEngine") throws -> Data {
         lastError = nil
         var names: [String] = []
         for (i, arg) in args.enumerated() {
@@ -30,7 +34,7 @@ final class Engine {
             context.setObject(String(data: data, encoding: .utf8), forKeyedSubscript: name as NSString)
             names.append("JSON.parse(\(name))")
         }
-        let script = "JSON.stringify(SiteEngine.\(function)(\(names.joined(separator: ","))))"
+        let script = "JSON.stringify(\(object).\(function)(\(names.joined(separator: ","))))"
         let value = context.evaluateScript(script)
         if let lastError { throw StudioError("The editing engine hit a problem: \(lastError)") }
         guard let string = value?.toString(), let data = string.data(using: .utf8) else {
@@ -64,6 +68,20 @@ final class Engine {
         return try JSONDecoder().decode(String.self, from: call("diff", [files, changesJSON]))
     }
 
+    func check(_ files: [String: String], paths: [String], today: String) throws -> [CheckItem] {
+        try JSONDecoder().decode([CheckItem].self, from: call("check", [files, paths, today]))
+    }
+
+    /// fixes: ids from CheckItem.fix, with typed text for the ones that need it.
+    func fix(_ files: [String: String], fixes: [(id: String, text: String)], today: String) throws -> ApplyResult {
+        let list: [[String: String]] = fixes.map { ["id": $0.id, "text": $0.text] }
+        return try JSONDecoder().decode(ApplyResult.self, from: call("fix", [files, list, ["today": today]]))
+    }
+
+    func outsideLinks(_ files: [String: String]) throws -> [OutsideLink] {
+        try JSONDecoder().decode([OutsideLink].self, from: call("outsideLinks", [files]))
+    }
+
     func isoDate(_ text: String) -> String {
         (try? JSONDecoder().decode(String.self, from: call("parseDate", [text]))) ?? ""
     }
@@ -83,5 +101,56 @@ extension Date {
         f.locale = Locale(identifier: "en_GB")
         f.dateFormat = "EEEE d MMMM yyyy"
         return f.string(from: self)
+    }
+}
+
+// MARK: Media kit (mediakit.js)
+
+extension Engine {
+
+    func kitBios(_ mediaKitHTML: String) throws -> [KitBio] {
+        try JSONDecoder().decode([KitBio].self, from: call("kitBios", [mediaKitHTML], in: "MediaKit"))
+    }
+
+    func readBio(docx base64: String) throws -> BioText {
+        try JSONDecoder().decode(BioText.self, from: call("readBio", [base64], in: "MediaKit"))
+    }
+
+    func updateBio(docx base64: String, paragraphs: [String]) throws -> BioUpdate {
+        try JSONDecoder().decode(BioUpdate.self, from: call("updateBio", [base64, paragraphs], in: "MediaKit"))
+    }
+
+    func countWords(_ paragraphs: [String]) -> Int {
+        (try? JSONDecoder().decode(Int.self, from: call("countWords", [paragraphs], in: "MediaKit"))) ?? 0
+    }
+
+    func relabelKit(_ html: String, docx: String, words: Int) throws -> String {
+        try JSONDecoder().decode(String.self, from: call("relabelKit", [html, docx, words], in: "MediaKit"))
+    }
+
+    func kitRepertoire(_ mediaKitHTML: String) -> KitFile? {
+        try? JSONDecoder().decode(KitFile?.self, from: call("kitRepertoire", [mediaKitHTML], in: "MediaKit"))
+    }
+
+    func updateRepertoire(docx base64: String, page: String) throws -> RepertoireUpdate {
+        try JSONDecoder().decode(RepertoireUpdate.self, from: call("updateRepertoire", [base64, page], in: "MediaKit"))
+    }
+
+    func parseRepertoire(_ page: String) throws -> [RepSection] {
+        try JSONDecoder().decode([RepSection].self, from: call("parseRepertoire", [page], in: "MediaKit"))
+    }
+
+    func writeRepertoirePage(_ page: String, sections: [RepSection]) throws -> String {
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(sections))
+        return try JSONDecoder().decode(String.self, from: call("writeRepertoirePage", [page, json], in: "MediaKit"))
+    }
+
+    func surnameSorted(_ composers: [RepComposer]) -> Bool {
+        guard let json = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(composers)) else { return false }
+        return (try? JSONDecoder().decode(Bool.self, from: call("isSortedBySurname", [json], in: "MediaKit"))) ?? false
+    }
+
+    func surname(_ name: String) -> String {
+        (try? JSONDecoder().decode(String.self, from: call("surname", [name], in: "MediaKit"))) ?? name.lowercased()
     }
 }

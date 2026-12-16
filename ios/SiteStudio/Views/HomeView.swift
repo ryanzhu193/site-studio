@@ -7,6 +7,7 @@ struct HomeView: View {
     var openSettings: () -> Void
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var studio: Studio
+    @EnvironmentObject var inbox: Inbox
 
     @State private var request = ""
     @State private var attachments: [Attachment] = []
@@ -26,6 +27,18 @@ struct HomeView: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.top, 8)
 
+                    if let shared = inbox.attachment { sharedCard(shared) }
+                    if settings.hasGitHub, studio.site != nil, let finished = studio.finishedConcerts {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label(finished.message, systemImage: "calendar.badge.clock").font(.subheadline)
+                            Button("Move to Past") {
+                                var d = ActionDraft(); d.kind = ActionKind.movePastPerformances.rawValue
+                                draft = d; showForm = true
+                            }
+                            .buttonStyle(PillButtonStyle(prominent: false))
+                        }
+                        .card()
+                    }
                     if !settings.hasGitHub {
                         setupCard
                     } else {
@@ -51,6 +64,33 @@ struct HomeView: View {
             }
             .refreshable { await studio.loadSite(force: true) }
         }
+    }
+
+    private func sharedCard(_ a: Attachment) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("You shared \(a.name). What is it for?", systemImage: a.isPhoto ? "photo" : "doc")
+                .font(.subheadline)
+            let kinds: [ActionKind] = a.isPhoto ? [.replacePhoto, .addDocument] : [.addDocument, .updateDocument]
+            ForEach(kinds) { k in
+                Button(k.label) { start(k, with: a) }.buttonStyle(PillButtonStyle(prominent: false))
+            }
+            Button("Describe it in my own words") {
+                attachments.append(a); inbox.attachment = nil; typing = true
+            }
+            .font(.subheadline)
+            Button("Ignore it", role: .cancel) { inbox.attachment = nil }.font(.subheadline)
+        }
+        .card()
+    }
+
+    private func start(_ kind: ActionKind, with a: Attachment) {
+        var d = ActionDraft()
+        d.kind = kind.rawValue
+        d.file = a.name
+        attachments = [a]
+        inbox.attachment = nil
+        draft = d
+        showForm = true
     }
 
     private var setupCard: some View {

@@ -77,9 +77,48 @@ const pv = E.preview("recordings.html", Object.assign({}, files, { "recordings.h
 check("preview", pv.includes("<base href=") && pv.includes("studio-change") && pv.includes("<style>"));
 check("diff", E.diff(files, r.changes).includes('class="ln add"'));
 check("parseDate", E.parseDate("March 14, 2027") === "2027-03-14" && E.parseDate("31 February 2027") === "");
-console.log(`\n${ok} passed, ${bad} failed`); process.exitCode = bad ? 1 : 0;
+// (summary at the end)
 console.log("\nBRIEF:\n" + brief);
 const b64 = vm.runInContext('SiteEngine.preview("x.html", {"x.html":"<head></head>","site.js":"é ok €"}, [], "b", undefined)', ctx);
 const m = b64.match(/base64,([^"]*)/); console.log("b64 roundtrip:", m ? Buffer.from(m[1], "base64").toString() : "none (no script tag)");
 const t2 = vm.runInContext('(function(){var s="";for(var i=0;i<5;i++){s+=SiteEngine.preview("p.html",{"p.html":"<head><script src=\\"site.js?v=1\\"></script></head>","site.js":"x".repeat(i)+"é€"},[],"b")}return s})()', ctx);
 console.log([...t2.matchAll(/base64,([^"]*)/g)].map(m => Buffer.from(m[1], "base64").toString()).join(" | "));
+
+// ---------- Site check ----------
+{
+  const paths = Object.keys(files).concat(["favicon.png", "apple-touch-icon.png", "about-portrait.jpg", "hero-piano.jpg"]);
+  for (const f of Object.values(files)) { const re = /\s(?:href|src)="([^":#?]+\.(?:jpg|png|pdf|zip|webp|docx))"/g; let m; while ((m = re.exec(f))) paths.push(m[1]); }
+  const base = E.check(files, paths, today);
+  check("check: no problems on real site", !base.some((x) => x.level === "problem"), base.filter((x) => x.level === "problem"));
+  check("check: form labels ok", !base.some((x) => /form field/.test(x.message)));
+  // version mismatch
+  const badV = Object.assign({}, files, { "about.html": files["about.html"].replace(/style\.css\?v=\w+/, "style.css?v=20200101a") });
+  const r1 = E.check(badV, paths, today);
+  const v = r1.find((x) => x.fix === "versions");
+  check("check: version mismatch found", v && v.level === "problem" && v.safe, r1);
+  const f1 = E.fix(badV, ["versions"], { today });
+  check("fix: versions ok", !f1.errors.length, f1.errors);
+  const fixed = Object.assign({}, badV); for (const [p, c] of Object.entries(f1.changes)) fixed[p] = c.text;
+  check("fix: versions cleared", !E.check(fixed, paths, today).some((x) => x.fix === "versions"));
+  check("fix: CNAME untouched", !("CNAME" in f1.changes));
+  // finished upcoming concert
+  const later = "2027-06-01";
+  const r2 = E.check(files, paths, later);
+  check("check: finished concert flagged", r2.some((x) => x.fix === "movePast"), r2);
+  const f2 = E.fix(files, ["movePast"], { today: later });
+  const s5 = E.summarize(Object.assign({}, files, { "performances.html": f2.changes["performances.html"].text }));
+  check("fix: moved to past", s5.performances.upcoming.length === 0 && s5.performances.past[0].date === "7 May 2027" && !s5.performances.past[0].ticketsUrl);
+  // menu broken + placeholder + missing alt
+  const bad2 = Object.assign({}, files, { "about.html": files["about.html"].replace(">Repertoire<", ">Works<").replace("</main>", "<p>[Add a quote here]</p><img src=\"hero-piano.jpg\"></main>") });
+  const r3 = E.check(bad2, paths, today);
+  check("check: menu", r3.some((x) => x.area === "Menu" && x.page === "about.html"));
+  check("check: placeholder", r3.some((x) => x.area === "Placeholders"));
+  const alt = r3.find((x) => x.fix.startsWith("alt:"));
+  check("check: alt", alt && alt.needsText && !alt.safe, r3);
+  const f3 = E.fix(bad2, [{ id: alt.fix, text: "Ryan at the piano" }], { today });
+  check("fix: alt added", f3.changes["about.html"] && f3.changes["about.html"].text.includes('<img alt="Ryan at the piano" src="hero-piano.jpg">'), f3.errors);
+  const links = E.outsideLinks(files);
+  check("links: form and videos", links.some((l) => l.form) && links.filter((l) => l.youtubeId).length >= 4, links.map((l) => l.url));
+  console.log("check results on real site:", base.map((x) => x.level + ": " + x.message));
+}
+console.log(`\n${ok} passed, ${bad} failed`); process.exitCode = bad ? 1 : 0;

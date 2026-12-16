@@ -137,4 +137,25 @@ struct GeminiInterpreter: Interpreter {
         let obj = try await generate(system: Prompts.rewriteInstructions, prompt: "TEXT: \(text)\n\nINSTRUCTION: \(instruction)", schema: schema)
         return obj["text"] as? String ?? text
     }
+
+    /// Reads the site's text and lists typos and unclear wording. It only reports; it changes nothing.
+    func proofread(_ blocks: [TextBlock]) async throws -> [CheckItem] {
+        let text = blocks.map { "[\(pageName($0.page))] \($0.text)" }.joined(separator: "\n").prefix(30_000)
+        let item: [String: Any] = ["type": "object", "properties": [
+            "page": ["type": "string"], "quote": ["type": "string"], "suggestion": ["type": "string"]],
+            "required": ["page", "quote", "suggestion"]]
+        let schema: [String: Any] = ["type": "object", "properties": ["issues": ["type": "array", "items": item]], "required": ["issues"]]
+        let system = """
+        You proofread a concert pianist's website. List only real spelling, grammar and punctuation mistakes, \
+        and wording that is clearly confusing. Don't comment on style or taste, and don't suggest new facts. \
+        Names of musicians, pieces, venues and places are usually correct; leave them unless clearly misspelt. \
+        For each issue give the page name, a short exact quote, and the corrected wording.
+        """
+        let obj = try await generate(system: system, prompt: String(text), schema: schema)
+        return (obj["issues"] as? [[String: Any]] ?? []).prefix(30).map {
+            let quote = $0["quote"] as? String ?? ""
+            let fix = $0["suggestion"] as? String ?? ""
+            return CheckItem(level: "warning", area: "Proofreading", message: "\"\(quote)\" → \"\(fix)\"", page: $0["page"] as? String ?? "", fix: "", safe: false, needsText: false)
+        }
+    }
 }

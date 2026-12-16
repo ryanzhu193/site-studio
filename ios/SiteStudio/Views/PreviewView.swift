@@ -18,6 +18,7 @@ struct PreviewView: View {
     @State private var proposal: PullRequest?
     @State private var published = false
     @State private var errorText: String?
+    @State private var rebuildRepertoire = true
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -26,6 +27,10 @@ struct PreviewView: View {
                 Text(result.summary).font(.subheadline).foregroundStyle(Theme.ink)
                 ForEach(result.notes, id: \.self) { note in
                     Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(Theme.soft)
+                }
+                ForEach(studio.newProblems(result), id: \.self) { p in
+                    Label("This change would cause a problem: \(p)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).foregroundStyle(.red)
                 }
                 Picker("Show", selection: $mode) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -87,6 +92,10 @@ struct PreviewView: View {
                     Button("Publish later", action: onFinished).buttonStyle(PillButtonStyle(prominent: false))
                 }
             } else {
+                if result.changes["repertoire.html"]?.text != nil && studio.repertoireKit != nil {
+                    Toggle("Also update the Repertoire List PDF and Word file", isOn: $rebuildRepertoire)
+                        .font(.footnote).tint(Theme.ink)
+                }
                 Button {
                     Task { await save() }
                 } label: {
@@ -105,6 +114,13 @@ struct PreviewView: View {
         errorText = nil
         defer { saving = false }
         do {
+            var result = result
+            if rebuildRepertoire, studio.repertoireKit != nil, let page = result.changes["repertoire.html"]?.text {
+                status = "Rebuilding the repertoire list"
+                let rep = try await studio.rebuildRepertoire(page: page)
+                result.changes.merge(rep.changes) { _, new in new }
+                result.summary += " The Repertoire List PDF and Word file were rebuilt to match."
+            }
             proposal = try await studio.propose(draft, result: result, request: request) { s in
                 Task { @MainActor in status = s }
             }

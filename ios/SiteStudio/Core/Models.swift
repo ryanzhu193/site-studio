@@ -192,3 +192,86 @@ func pageName(_ file: String) -> String {
         .replacingOccurrences(of: "-", with: " ")
         .capitalized
 }
+
+// One result of "Check my site".
+struct CheckItem: Codable, Identifiable, Hashable {
+    var id: String { "\(level)|\(page)|\(message)" }
+    var level: String // problem, warning, ok
+    var area: String
+    var message: String
+    var page: String
+    var fix: String
+    var safe: Bool
+    var needsText: Bool
+}
+
+struct OutsideLink: Codable, Hashable {
+    var url: String
+    var pages: [String]
+    var youtubeId: String
+    var form: Bool
+}
+
+// Media kit biographies (mediakit.js).
+struct KitBio: Codable, Hashable, Identifiable {
+    var id: String { docx }
+    var label: String
+    var docx: String
+    var pdf: String
+}
+
+struct BioText: Codable {
+    var title: String
+    var paragraphs: [String]
+}
+
+struct BioUpdate: Codable {
+    var title: String
+    var words: Int
+    var oldWords: Int
+    var docx: String
+    var pdfHtml: String
+}
+
+struct KitFile: Codable, Hashable {
+    var label: String
+    var docx: String
+    var pdf: String
+}
+
+struct RepertoireUpdate: Codable {
+    var sections: Int
+    var composers: Int
+    var works: Int
+    var docx: String
+    var pdfHtml: String
+}
+
+// The Repertoire page as lists (mediakit.js parseRepertoire / writeRepertoirePage).
+struct RepSub: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var text: String
+    var book: Bool
+    enum CodingKeys: String, CodingKey { case text, book }
+}
+
+struct RepWork: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var title: String
+    var subs: [RepSub]
+    enum CodingKeys: String, CodingKey { case title, subs }
+}
+
+struct RepComposer: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var works: [RepWork]
+    enum CodingKeys: String, CodingKey { case name, works }
+}
+
+struct RepSection: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var composers: [RepComposer]
+    enum CodingKeys: String, CodingKey { case name, composers }
+}
