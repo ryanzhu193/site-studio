@@ -1,0 +1,217 @@
+:root{--cream:#ebe3da;--tan:#b9a692;--ink:#3b3029;--soft:#5f5046;--line:rgba(59,48,41,.25)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--cream);color:var(--ink);font:19px/1.75 "Newsreader",Georgia,serif;letter-spacing:-.015em}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:var(--cream);padding:8px 16px;border-radius:999px;z-index:20}
+.skip:focus{left:8px}
+/* Hidden on screen but still read out by screen readers. */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+header{padding:18px 0;position:relative;z-index:5}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:48px}
+.brand{font-family:"Cormorant Garamond",serif;font-size:1.4rem;text-decoration:none}
+.menu-btn{position:absolute;right:12px;top:50%;margin-top:-24px;z-index:30;width:48px;height:48px;border:0;border-radius:50%;background:transparent;color:var(--ink);cursor:pointer;display:grid;place-content:center;gap:6px;padding:0}
+.menu-btn span{display:block;width:26px;height:1.5px;background:currentColor;transition:transform .5s cubic-bezier(.65,0,.25,1),opacity .3s ease,background-color .4s ease}
+.menu-panel{position:fixed;inset:0;z-index:25;overflow-y:auto;color:var(--cream);visibility:hidden;transition:visibility 0s linear .8s}
+.menu-bg{position:fixed;left:var(--mx,100%);top:var(--my,0);width:var(--md,300vmax);height:var(--md,300vmax);margin:calc(var(--md,300vmax) / -2) 0 0 calc(var(--md,300vmax) / -2);border-radius:50%;background:radial-gradient(circle closest-side,#7a6150 0%,#4a3a30 13%,rgba(42,33,27,.96) 33%,rgba(31,24,20,.8) 53%,rgba(26,20,17,.55) 76%,rgba(26,20,17,.3) 86%,rgba(26,20,17,0) 100%);transform:scale(0);will-change:transform;backface-visibility:hidden;transition:transform .8s cubic-bezier(.65,0,.25,1);pointer-events:none}
+/* Hovering the closed menu button gives a small preview of the bloom: the same circle grows to about 56px across, in a browner tone (the ::after layer, which fades away as the menu opens) (--ps is set in site.js). It stays visible while the rest of the menu is hidden. */
+.menu-bg{visibility:visible}
+.menu-bg::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle closest-side,#8f735d 0%,#7a5f4b 50%,#644d3d 100%);opacity:0;transition:opacity .5s ease}
+@media(hover:hover){
+html:not(.menu-open) .menu-btn:hover{color:var(--cream)}
+html:not(.menu-open) .menu-btn:hover+.menu-panel .menu-bg{transform:scale(var(--ps,.015));transition:transform .6s cubic-bezier(.22,1,.36,1)}
+html:not(.menu-open) .menu-btn:hover+.menu-panel .menu-bg::after{opacity:.55;transition:opacity .4s ease}
+}
+/* The circle is drawn about a third larger than the screen needs (site.js) and its colour fades to nothing at the rim, so the growing edge is soft rather than a hard line. */
+/* Home page: a lighter fade so more of the photo shows through behind the menu. */
+.home .menu-bg{background:radial-gradient(circle closest-side,#7a6150 0%,#4a3a30 11%,rgba(42,33,27,.9) 23%,rgba(31,24,20,.55) 42%,rgba(26,20,17,.22) 76%,rgba(26,20,17,.1) 87%,rgba(26,20,17,0) 100%)}
+.menu-panel .wrap{max-width:none;position:relative;display:flex;flex-direction:column;align-items:flex-end;gap:0;padding-top:80px;padding-bottom:48px}
+.menu-panel a{display:flex;align-items:center;gap:14px;margin-right:-.24em;padding:9px 0;font-family:"Cormorant Garamond",serif;font-weight:400;font-size:1.15rem;letter-spacing:.24em;line-height:1;text-transform:uppercase;text-decoration:none;opacity:0;transform:translateY(-6px);transition:opacity .25s ease,transform .25s ease}
+/* Computers and wider screens: slightly larger menu words. Phones keep the size above. */
+@media(min-width:761px){.menu-panel a{font-size:1.4rem}}
+.menu-panel .t{display:grid}
+.menu-panel .t span{grid-area:1/1;text-align:right}
+/* Hover: a light caramel colour spreads out across the word from where the mouse enters (--x, set in site.js). */
+.menu-panel .t .i{--x:50%;color:#d99c5e;clip-path:inset(0 calc(100% - var(--x)) 0 var(--x));transition:clip-path 1s cubic-bezier(.65,0,.25,1)}
+.menu-panel a.lit .i,.menu-panel a:focus-visible .i,.menu-panel a[aria-current] .i{clip-path:inset(0 0 0 0)}
+.menu-panel a[aria-current]::before{content:"";width:24px;height:1px;background:currentColor;opacity:.7}
+.menu-panel :focus-visible{outline-color:var(--cream)}
+.menu-open,.menu-open body{overflow:hidden}
+.menu-open .menu-btn{color:var(--cream)}
+.menu-open .menu-btn span:nth-child(1){transform:translateY(7.5px) rotate(45deg)}
+.menu-open .menu-btn span:nth-child(2){opacity:0}
+.menu-open .menu-btn span:nth-child(3){transform:translateY(-7.5px) rotate(-45deg)}
+.menu-open .menu-panel{visibility:visible;transition:none}
+.menu-open .menu-bg{transform:scale(1)}
+/* Other pages: softly blur the page behind the open menu so the eye goes to the menu. */
+body:not(.home)>main,body:not(.home) .brand{transition:filter .6s ease}
+.menu-open body:not(.home)>main,.menu-open body:not(.home) .brand{filter:blur(4px)}
+.menu-open .menu-panel a{opacity:1;transform:none;transition:opacity .5s ease,transform .6s cubic-bezier(.65,0,.25,1)}
+.menu-open .menu-panel a:nth-child(1){transition-delay:0.22s}
+.menu-open .menu-panel a:nth-child(2){transition-delay:0.27s}
+.menu-open .menu-panel a:nth-child(3){transition-delay:0.32s}
+.menu-open .menu-panel a:nth-child(4){transition-delay:0.36s}
+.menu-open .menu-panel a:nth-child(5){transition-delay:0.40s}
+.menu-open .menu-panel a:nth-child(6){transition-delay:0.45s}
+.menu-open .menu-panel a:nth-child(7){transition-delay:0.49s}
+.menu-open .menu-panel a:nth-child(8){transition-delay:0.54s}
+header.over{position:absolute;top:0;left:0;right:0}
+header.over .wrap{justify-content:flex-end}
+header.over .brand{position:absolute;left:-999px}
+header.over .menu-btn{color:var(--cream);filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+.menu-open header.over .menu-btn{filter:none}
+.hero-full{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden;background:#1f1915}
+.hero-full .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:46% 40%}
+.hero-full .soft{filter:blur(14px);transform:scale(1.06);-webkit-mask-image:linear-gradient(to bottom,transparent 62%,#000 88%);mask-image:linear-gradient(to bottom,transparent 62%,#000 88%)}
+.hero-full .fade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(31,25,21,0) 56%,rgba(31,25,21,.6) 74%,rgba(31,25,21,.95) 88%,#1f1915 100%)}
+.hero-full .name{position:absolute;left:0;right:0;bottom:7vh;bottom:7svh;text-align:center;padding:0 24px}
+.hero-full h1{font-weight:300;color:var(--cream);letter-spacing:.22em;padding-left:.22em;margin:0 0 6px;font-size:clamp(2rem,10vw,5.4rem);line-height:1;white-space:nowrap}
+.hero-full .name p{margin:0 auto;max-width:none;font-family:"Cormorant Garamond",serif;font-size:clamp(1.2rem,3.2vw,1.7rem);letter-spacing:.3em;padding-left:.3em;color:#cdbfb0}
+.hero-full .credit{position:absolute;right:16px;bottom:10px;margin:0;font-size:.7rem;color:#b3a596}
+h1,h2,h3{font-family:"Cormorant Garamond",serif;font-weight:400}
+h1,h2{line-height:1.05;margin:0}
+h1{font-size:clamp(2.4rem,7vw,4.2rem);letter-spacing:-.01em;margin-bottom:28px}
+h2{font-size:clamp(2rem,5vw,3.2rem);margin-bottom:18px}
+p{margin:0 0 1em;max-width:62ch}
+.btn{display:inline-block;background:var(--ink);color:var(--cream);border:0;border-radius:999px;padding:12px 28px;font:inherit;font-size:.9rem;text-decoration:none;cursor:pointer}
+.btn:hover{background:#241c17}
+.ph{background:linear-gradient(160deg,#cfc1b1,#a8947f);display:flex;align-items:flex-end;padding:14px;color:var(--ink);font-size:.8rem;min-height:140px}
+.band{background:var(--tan);--soft:#3b3029}
+section,.band>.wrap{padding-top:64px;padding-bottom:80px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.three .ph{aspect-ratio:3/4;margin-bottom:14px}
+.three h3{font-size:1.3rem;margin:0 0 4px}
+.three small{color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}
+.two .ph{aspect-ratio:4/5}
+/* About page portrait: stays in place on desktop while the text scrolls past. */
+/* top margin lines the photo up with the top of the first line of the bio */
+.portrait{position:sticky;top:24px;margin:6px 0 0 max(-80px,min(0px,calc((1100px - 100vw) / 2)))}
+.about{padding-top:4px}
+.about .two{grid-template-columns:auto 1fr;gap:64px}
+.bio>p:not(.photo-credit){text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.quote{margin:0 0 40px;padding:4px 0 4px 22px;border-left:2px solid var(--tan)}
+.quote blockquote{margin:0}
+.quote blockquote p{margin:0 0 14px;max-width:none;font-family:"Bodoni Moda",serif;font-style:italic;font-weight:400;font-size:clamp(1.45rem,3.4vw,2rem);line-height:1.2;color:var(--ink)}
+.quote figcaption{font-family:"Cormorant Garamond",serif;text-transform:uppercase;letter-spacing:.2em;font-size:.8rem;color:var(--soft)}
+.quote figcaption a{color:inherit}
+.portrait img{display:block;width:auto;max-width:45vw;height:calc((100vh - 112px) * .9);aspect-ratio:4/5;object-fit:cover}
+.portrait .credit,.photo-credit{margin:10px 0 0;font-family:"Cormorant Garamond",serif;font-style:italic;font-size:.85rem;letter-spacing:.04em;color:var(--soft)}
+.portrait .credit{text-align:right;margin-top:6px;line-height:1.2}
+.photo-credit{display:none}
+.note{font-size:.85rem;color:var(--soft)}
+.kit-group{margin:0 0 32px}
+.kit-group h3{font-size:1.5rem;margin:0 0 10px}
+ul.kit{list-style:none;padding:0;margin:0}
+ul.kit li{padding:12px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+ul.kit li:last-child{border-bottom:1px solid var(--line)}
+ul.kit small{color:var(--soft)}
+form{display:grid;gap:16px}
+form .note{margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label{font-size:.85rem;display:grid;gap:6px}
+input,textarea,select{font:inherit;font-size:1rem;color:var(--ink);background:transparent;border:1px solid var(--ink);border-radius:8px;padding:11px 14px;width:100%}
+textarea{min-height:140px;resize:vertical}
+.rep-sec{margin-top:56px}
+.rep-sec h2{margin-bottom:8px;padding-bottom:12px;border-bottom:1px solid var(--ink)}
+.comps{columns:2;column-gap:56px}
+.comp{break-inside:avoid;padding-top:24px}
+.comp h3{font-size:1.5rem;margin:0 0 6px;line-height:1.2}
+.comp ul{list-style:none;padding:0;margin:0}
+.comp>ul>li{padding:8px 0;border-top:1px solid var(--line);font-size:.92rem;line-height:1.6}
+.comp ul ul{margin-top:4px}
+.comp ul ul li.bk{color:var(--ink);padding-top:8px}
+.comp ul ul li{padding:1px 0 1px 16px;color:var(--soft);font-size:.86rem;line-height:1.55}
+.lede{color:var(--soft)}
+ul.events{list-style:none;padding:0;margin:40px 0 0;border-bottom:1px solid var(--line)}
+.events li{display:grid;grid-template-columns:200px 1fr auto;gap:12px 32px;align-items:start;padding:28px 0;border-top:1px solid var(--line)}
+.events p{margin:0}
+.ev-date{font-family:"Cormorant Garamond",serif;font-size:1.5rem;line-height:1.2}
+.ev-info h2{font-size:1.6rem;margin:0 0 6px;line-height:1.2}
+.ev-info .note{margin-top:6px}
+.pill{display:inline-block;border:1px solid var(--ink);border-radius:999px;padding:8px 22px;font-size:.85rem;text-decoration:none;white-space:nowrap}
+.pill:hover{background:var(--ink);color:var(--cream)}
+/* Past performances: a single dropdown (a <details> element) under the upcoming concerts, closed until tapped. */
+/* Upcoming / Past toggle on the Performances page: two pill buttons; the chosen one is filled dark. site.js shows one list at a time. */
+.filter{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:28px}
+.filter-lbl{font-size:.75rem;letter-spacing:.18em;text-transform:uppercase;margin-right:6px}
+.filter-btn{font:inherit;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:9px 22px;cursor:pointer;transition:background-color .25s ease,color .25s ease,border-color .25s ease}
+.filter-btn:hover{border-color:var(--ink)}
+.filter-btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--cream)}
+.perf-panel[hidden]{display:none}
+.perf-panel{margin-top:12px;transition:opacity .25s ease}
+.perf-panel.is-faded{opacity:0}
+/* Each concert (upcoming and past): date with a rule running to the right, city, venue, a small "Programme" label, one piece per line, then, for concertos only, the orchestra and conductor in italics. */
+.perf-panel ul.perf-list{list-style:none;padding:0;margin:0}
+.perf-list>li{padding:36px 0 8px}
+.perf-list p{margin:0}
+.perf-panel .d{max-width:none;display:flex;align-items:center;gap:20px;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+.perf-panel .d::after{content:"";flex:1;border-top:1px solid var(--line)}
+.perf-panel .city{font-size:1.5rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;line-height:1.1;margin:14px 0 2px}
+.perf-panel .venue{font-family:"Cormorant Garamond",serif;font-size:1.25rem;font-weight:600;line-height:1.3}
+.perf-panel .lbl{font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);margin-top:18px!important}
+.perf-panel ul.prog{list-style:none;padding:0;margin:6px 0 0;font-size:.95rem;line-height:1.6}
+.perf-panel .prog .iv{color:var(--soft);letter-spacing:.2em}
+/* Orchestra and conductor, when there is one, is the only italic text in a listing. */
+.perf-panel .ens{font-style:italic;font-size:.95rem;margin-top:4px!important}
+/* Tickets button on upcoming concerts: a dark pill with a small ticket icon. */
+.tix{display:inline-flex;align-items:center;gap:10px;margin-top:20px;background:var(--ink);color:var(--cream);border:1px solid var(--ink);border-radius:999px;padding:9px 22px 9px 18px;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;transition:background-color .25s ease,color .25s ease}
+.tix svg{width:22px;height:22px;flex:none}
+.tix:hover{background:transparent;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.filter-btn,.tix,.perf-panel{transition:none}}
+body.home{background:#060505}
+.home footer{background:var(--cream)}
+footer{padding:36px 0;font-size:.9rem;border-top:1px solid var(--line)}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer .wrap{align-items:center}.foot-r{display:flex;align-items:center;gap:20px}
+.social{display:inline-flex;gap:4px;margin-left:-10px}.social a{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--ink);transition:background-color .25s ease,color .25s ease}.social a:hover{background:var(--ink);color:var(--cream)}.social svg{width:22px;height:22px}
+footer .social{margin:0 -6px}
+.follow{margin:28px 0 4px;font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+@media(max-width:760px){body{font-size:18px}.two,.row{grid-template-columns:1fr}.comps{columns:1}.three{grid-template-columns:1fr 1fr}.events li{grid-template-columns:1fr}.events .pill{justify-self:start}section,.band>.wrap{padding-top:40px;padding-bottom:56px}.two{gap:32px}
+/* About page on phones: full-width photo that fades at the bottom; the text slides up over it. */
+.about{padding-top:0}.about .two{display:block}
+.about .portrait{top:0;margin:0 -24px;z-index:0}
+.about .portrait img{width:100%;max-width:none;height:calc(100vh - var(--below,252px));height:calc(100svh - var(--below,252px));min-height:70vw;aspect-ratio:auto;object-position:50% 30%;-webkit-mask-image:linear-gradient(to bottom,#000 78%,transparent 100%);mask-image:linear-gradient(to bottom,#000 78%,transparent 100%)}
+.about .portrait .credit{display:none}.about .photo-credit{display:block;margin-top:32px}
+.about .bio{position:relative;z-index:1;margin:-64px -24px 0;padding:64px 24px 0;background:linear-gradient(to bottom,rgba(235,227,218,0) 0,var(--cream) 48px)}.hero-full .credit{font-size:.6rem;right:12px;bottom:8px}.hero-full .photo{object-position:36% 40%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.menu-panel,.menu-bg,.menu-panel a,.menu-panel .t span,.menu-btn span,main,footer,.brand{transition:none!important}}
+.videos{display:grid;grid-template-columns:repeat(2,1fr);gap:40px 28px}
+.videos figure{margin:0}
+.video{position:relative;aspect-ratio:16/9;background:linear-gradient(160deg,#cfc1b1,#a8947f);margin-bottom:14px}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.videos h3{font-size:1.3rem;margin:0 0 4px}
+.videos small{color:var(--soft)}
+@media(max-width:760px){.videos{grid-template-columns:1fr;gap:36px}}
+/* Media Kit photos: a grid of thumbnails; tapping one opens it large in the viewer below (site.js). */
+.gallery{list-style:none;padding:0;margin:0 0 56px;display:grid;grid-template-columns:repeat(8,1fr);gap:10px}
+.gallery a{display:block}
+.gallery img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;object-position:50% 30%;transition:opacity .3s ease}
+.gallery a:hover img{opacity:.85}
+@media(max-width:760px){.gallery{grid-template-columns:repeat(4,1fr);gap:8px}}
+/* The photo viewer: the photo large in the middle, the page dimmed behind it. */
+.lightbox{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--cream);overflow:hidden}
+.lightbox::backdrop{background:rgba(26,20,17,.88)}
+.lightbox[open]{display:grid;grid-template-rows:1fr auto;animation:lb-in .3s ease}
+@keyframes lb-in{from{opacity:0}to{opacity:1}}
+.lb-stage{display:flex;align-items:center;justify-content:center;min-height:0;padding:64px 72px 12px}
+.lb-stage img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,.4);transition:opacity .2s ease}
+.lb-stage img.loading{opacity:0}
+.lb-bar{display:flex;align-items:baseline;justify-content:center;gap:24px;flex-wrap:wrap;padding:12px 24px 28px;font-size:.85rem}
+.lb-credit{font-family:"Cormorant Garamond",serif;font-style:italic;letter-spacing:.04em;font-size:1rem}
+.lb-count{opacity:.75;font-variant-numeric:tabular-nums}
+.lb-dl{background:var(--cream);color:var(--ink)}
+.lb-dl:hover{background:#fff}
+.lb-close,.lb-prev,.lb-next{position:absolute;border:0;background:transparent;color:var(--cream);cursor:pointer;width:48px;height:48px;display:grid;place-items:center;padding:0;opacity:.8;transition:opacity .2s ease}
+.lb-close:hover,.lb-prev:hover,.lb-next:hover{opacity:1}
+.lb-close{top:12px;right:12px}
+.lb-prev{left:12px;top:calc(50% - 40px)}
+.lb-next{right:12px;top:calc(50% - 40px)}
+.lightbox :focus-visible{outline-color:var(--cream)}
+@media(max-width:760px){.lb-stage{padding:60px 12px 8px}.lb-prev,.lb-next{top:auto;bottom:16px}.lb-bar{padding-bottom:20px;gap:16px}.lb-bar{padding-left:64px;padding-right:64px}}
+@media(prefers-reduced-motion:reduce){.lightbox[open]{animation:none}.lb-stage img{transition:none}}
+/* Media Kit downloads: two columns on wider screens, one on phones. */
+.kit-cols{columns:2;column-gap:56px}
+.kit-cols .kit-group{break-inside:avoid;-webkit-column-break-inside:avoid;display:inline-block;width:100%}
+@media(max-width:760px){.kit-cols{columns:1}}

@@ -1,0 +1,87 @@
+import Foundation
+import JavaScriptCore
+
+// Runs engine.js (the tested editing code) with Apple's built-in JavaScriptCore.
+final class Engine {
+    private let context: JSContext
+    private var lastError: String?
+
+    init() throws {
+        guard let context = JSContext() else { throw StudioError("Could not start the editing engine.") }
+        self.context = context
+        guard let url = Bundle.main.url(forResource: "engine", withExtension: "js"),
+              let source = try? String(contentsOf: url, encoding: .utf8) else {
+            throw StudioError("The editing engine is missing from the app.")
+        }
+        context.exceptionHandler = { [weak self] _, exception in
+            self?.lastError = exception?.toString()
+        }
+        context.evaluateScript(source)
+        if let lastError { throw StudioError("The editing engine failed to load: \(lastError)") }
+    }
+
+    /// Calls SiteEngine.<function>(...args) with JSON arguments and returns the JSON result.
+    private func call(_ function: String, _ args: [Any]) throws -> Data {
+        lastError = nil
+        var names: [String] = []
+        for (i, arg) in args.enumerated() {
+            let data = try JSONSerialization.data(withJSONObject: arg, options: [.fragmentsAllowed])
+            let name = "__arg\(i)"
+            context.setObject(String(data: data, encoding: .utf8), forKeyedSubscript: name as NSString)
+            names.append("JSON.parse(\(name))")
+        }
+        let script = "JSON.stringify(SiteEngine.\(function)(\(names.joined(separator: ","))))"
+        let value = context.evaluateScript(script)
+        if let lastError { throw StudioError("The editing engine hit a problem: \(lastError)") }
+        guard let string = value?.toString(), let data = string.data(using: .utf8) else {
+            throw StudioError("The editing engine returned nothing.")
+        }
+        return data
+    }
+
+    func summarize(_ files: [String: String]) throws -> SiteSummary {
+        try JSONDecoder().decode(SiteSummary.self, from: call("summarize", [files]))
+    }
+
+    func brief(_ files: [String: String], today: String) throws -> String {
+        try JSONDecoder().decode(String.self, from: call("brief", [files, today]))
+    }
+
+    func apply(_ files: [String: String], action: ActionDraft, attachments: [Attachment], today: String) throws -> ApplyResult {
+        let actionJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(action))
+        let attJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(attachments))
+        let options: [String: Any] = ["attachments": attJSON, "today": today]
+        return try JSONDecoder().decode(ApplyResult.self, from: call("apply", [files, actionJSON, options]))
+    }
+
+    func preview(page: String, files: [String: String], attachments: [Attachment], assetBase: String, original: String?) throws -> String {
+        let attJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(attachments))
+        return try JSONDecoder().decode(String.self, from: call("preview", [page, files, attJSON, assetBase, original ?? NSNull()]))
+    }
+
+    func diff(files: [String: String], changes: [String: FileChange]) throws -> String {
+        let changesJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(changes))
+        return try JSONDecoder().decode(String.self, from: call("diff", [files, changesJSON]))
+    }
+
+    func isoDate(_ text: String) -> String {
+        (try? JSONDecoder().decode(String.self, from: call("parseDate", [text]))) ?? ""
+    }
+}
+
+extension Date {
+    var isoDay: String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: self)
+    }
+
+    var longDay: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        f.dateFormat = "EEEE d MMMM yyyy"
+        return f.string(from: self)
+    }
+}

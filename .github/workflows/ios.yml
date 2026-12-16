@@ -1,0 +1,60 @@
+name: Build iPhone and iPad app
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the editing engine
+        run: node ios/tests/engine-test.cjs
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Make the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build (unsigned, for SideStore)
+        working-directory: ios
+        run: |
+          xcodebuild -project SiteStudio.xcodeproj -scheme SiteStudio -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -100; tail -n 40 build.log; exit 1; }
+          grep -E "warning:" build.log | sort -u | head -40 || true
+
+      - name: Package SiteStudio.ipa
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R "build/Build/Products/Release-iphoneos/Site Studio.app" Payload/
+          zip -qry SiteStudio.ipa Payload
+          ls -lh SiteStudio.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SiteStudio-ipa
+          path: ios/SiteStudio.ipa
+
+      - name: Publish as the latest download
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" ios/SiteStudio.ipa \
+            --title "Site Studio build ${{ github.run_number }}" \
+            --notes "Download SiteStudio.ipa and open it in SideStore." --latest
