@@ -48,4 +48,35 @@ for (const [n, file, style] of [[109, "Ryan-Zhu-Bio-109-words.docx", "Title"], [
 let threw = false; try { MK.updateBio(fs.readFileSync(dir + "/Ryan-Zhu-Bio-109-words.docx").toString("base64"), [" ", ""]); } catch (e) { threw = true; }
 check("empty bio refused", threw);
 
+// ---- Repertoire list ----
+const repPage = fs.readFileSync(dir + "/repertoire.html", "utf8");
+const repDocx = fs.readFileSync(dir + "/Ryan-Zhu-Repertoire-List.docx");
+const kit = MK.kitRepertoire(html);
+check("finds repertoire files", kit && kit.docx === "Ryan-Zhu-Repertoire-List.docx" && kit.pdf === "Ryan-Zhu-Repertoire-List.pdf", kit);
+const secs = MK.parseRepertoire(repPage);
+check("three sections", secs.map((s) => s.name).join("|") === "Solo Piano|Concerto|Chamber Music", secs.map((s) => s.name));
+check("bach books", secs[0].composers[0].works[0].subs.filter((x) => x.book).length === 2);
+check("page round trip", MK.writeRepertoirePage(repPage, secs) === repPage);
+const same = MK.updateRepertoire(repDocx.toString("base64"), repPage);
+check("rebuilt Word text identical", nodeUnzip(Buffer.from(same.docx, "base64"))["word/document.xml"].equals(nodeUnzip(repDocx)["word/document.xml"]));
+check("counts", same.sections === 3 && same.composers === 34, same);
+check("pdf layout new pages", (same.pdfHtml.match(/class="sec np"/g) || []).length === 2);
+check("brahms books not bold", !/<p class="s b">Book I<\/p><p class="s b">Book II/.test(same.pdfHtml) && /<p class="s b">Book I<\/p>/.test(same.pdfHtml));
+// Add a work with movements, a new composer, and remove one.
+const edited = JSON.parse(JSON.stringify(secs));
+edited[0].composers.find((c) => c.name === "Frédéric Chopin").works.push({ title: "Sonata, Op. 58 & <test>", subs: [{ text: "I. Allegro maestoso", book: false }] });
+edited[1].composers.push({ name: "Test Composer", works: [{ title: "Concerto, Op. 1", subs: [] }] });
+edited[2].composers = edited[2].composers.filter((c) => c.name !== "Gabriel Fauré");
+const page2 = MK.writeRepertoirePage(repPage, edited);
+check("page escaped", page2.includes("<li>Sonata, Op. 58 &amp; &lt;test&gt;<ul><li>I. Allegro maestoso</li></ul></li>"));
+check("page rest unchanged", page2.slice(0, repPage.indexOf('<div class="rep-sec">')) === repPage.slice(0, repPage.indexOf('<div class="rep-sec">')) && page2.endsWith(repPage.slice(repPage.indexOf("</div></section>"))));
+const back2 = MK.parseRepertoire(page2);
+check("edits read back", back2[0].composers.find((c) => c.name === "Frédéric Chopin").works.slice(-1)[0].title === "Sonata, Op. 58 & <test>" && back2[2].composers.length === 7 && back2[1].composers.slice(-1)[0].name === "Test Composer");
+const up2 = MK.updateRepertoire(repDocx.toString("base64"), page2);
+const doc2 = nodeUnzip(Buffer.from(up2.docx, "base64"))["word/document.xml"].toString();
+check("Word has new work", doc2.includes(">Sonata, Op. 58 &amp; &lt;test&gt;</w:t>") && doc2.includes(">I. Allegro maestoso</w:t>") && doc2.includes(">Test Composer</w:t>"));
+check("Word lost removed composer", !doc2.includes(">Gabriel Fauré</w:t>"));
+check("pdf has new work", up2.pdfHtml.includes("Sonata, Op. 58 &amp; &lt;test&gt;"));
+check("surname order", MK.isSortedBySurname(secs[0].composers) && !MK.isSortedBySurname(secs[1].composers) && MK.surname("Antonín Dvořák") === "dvorak");
+
 console.log(`mediakit: ${ok} passed, ${bad} failed`); process.exitCode = bad ? 1 : 0;

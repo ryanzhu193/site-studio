@@ -277,6 +277,18 @@
     return out;
   }
 
+  /// The repertoire list's Word file and PDF on media-kit.html, or null.
+  function kitRepertoire(html) {
+    const re = /<li\b[^>]*>([\s\S]*?)<\/li>/g; let m;
+    while ((m = re.exec(html || ""))) {
+      const docx = (m[1].match(/href="([^"\/]+\.docx)"/) || [])[1];
+      const pdf = (m[1].match(/href="([^"\/]+\.pdf)"/) || [])[1];
+      const label = plain((m[1].match(/<span>([\s\S]*?)<\/span>/) || [])[1] || "");
+      if (docx && pdf && /repertoire/i.test(docx + " " + label)) return { label, docx, pdf };
+    }
+    return null;
+  }
+
   /// media-kit.html with the "(N words)" in that biography's label changed to the new count.
   function relabelKit(html, docx, words) {
     let found = false;
@@ -288,5 +300,173 @@
     return next;
   }
 
-  root.MediaKit = { kitBios, relabelKit, PAGE, readBio, updateBio, countWords, bioHtml, unzip: (b64) => unzip(b64ToBytes(b64)).map((f) => f.name), b64ToBytes, bytesToB64, utf8Decode };
+  // ---------- Repertoire list ----------
+  const decode = (h) => xmlText(h.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))).replace(/\s+/g, " ").trim();
+
+  /// The Repertoire page as sections → composers → works → sub-items.
+  function parseRepertoire(html) {
+    const sections = [];
+    const secRe = /<div class="rep-sec">\s*<h2[^>]*>([\s\S]*?)<\/h2>([\s\S]*?)(?=<div class="rep-sec">|<\/main>|$)/g; let sm;
+    while ((sm = secRe.exec(html || ""))) {
+      const section = { name: decode(sm[1]), composers: [] };
+      const compRe = /<div class="comp">\s*<h3[^>]*>([\s\S]*?)<\/h3>\s*<ul>([\s\S]*?)<\/ul>\s*<\/div>/g; let cm;
+      while ((cm = compRe.exec(sm[2]))) section.composers.push({ name: decode(cm[1]), works: parseWorks(cm[2]) });
+      if (section.composers.length) sections.push(section);
+    }
+    return sections;
+  }
+
+  // Top-level <li> items, each with its own nested <li> items.
+  function parseWorks(ul) {
+    const works = []; const tag = /<(\/?)(ul|li)\b([^>]*)>/g; let m, depth = 0, cur = null, sub = null, last = 0;
+    const text = (t) => { if (sub) sub.text += t; else if (cur && depth === 0) cur.title += t; };
+    while ((m = tag.exec(ul))) {
+      text(ul.slice(last, m.index)); last = tag.lastIndex;
+      const closing = m[1] === "/", name = m[2];
+      if (name === "ul") { depth += closing ? -1 : 1; continue; }
+      if (!closing && depth === 0) { cur = { title: "", subs: [] }; works.push(cur); }
+      else if (!closing && depth === 1 && cur) { sub = { text: "", book: /class="[^"]*\bbk\b/.test(m[3]) }; cur.subs.push(sub); }
+      else if (closing && sub) sub = null;
+    }
+    for (const w of works) { w.title = decode(w.title); w.subs.forEach((x) => (x.text = decode(x.text))); w.subs = w.subs.filter((x) => x.text); }
+    return works.filter((w) => w.title);
+  }
+
+  // A "Book I" line is a bold heading only when other lines sit under it.
+  const boldBook = (work, sub) => sub.book && work.subs.some((x) => !x.book);
+
+  /// Rebuilds the Repertoire List Word file from the Repertoire page, reusing
+  /// the existing file's own paragraph formats for each kind of line.
+  function repertoireDocx(docxB64, sections) {
+    const files = unzip(b64ToBytes(docxB64));
+    const doc = files.find((f) => f.name === "word/document.xml");
+    if (!doc) throw new Error("That Word file has no text.");
+    const xml = utf8Decode(doc.data);
+    const bodyStart = xml.indexOf("<w:body>") + "<w:body>".length;
+    const sect = xml.search(/<w:sectPr[\s>]/);
+    const bodyEnd = sect >= 0 ? sect : xml.indexOf("</w:body>");
+    const paras = paragraphsOf(xml.slice(bodyStart, bodyEnd));
+    const pPr = (p) => (p.xml.match(/<w:pPr>[\s\S]*?<\/w:pPr>/) || [""])[0];
+    const isSection = (p) => /<w:spacing w:val="\d+"\/>/.test(p.xml) && /<w:b\/>/.test(p.xml);
+    const isComposer = (p) => /<w:pBdr><w:top/.test(p.xml);
+    const indented = (p) => /<w:ind w:left/.test(p.xml);
+    const keep = (p) => /<w:keepNext\/>/.test(pPr(p));
+    const find = (test, what) => { const p = paras.find(test); if (!p) throw new Error(`The Repertoire List Word file has changed shape (no ${what} line found), so it can't be rebuilt automatically.`); return p.xml; };
+    const firstComposerIndex = paras.findIndex(isComposer);
+    const T = {
+      head: paras.slice(0, paras.findIndex(isSection)).map((p) => p.xml).join(""),
+      section: find((p) => isSection(p) && !/pageBreakBefore/.test(p.xml), "section heading"),
+      sectionNewPage: paras.some((p) => isSection(p) && /pageBreakBefore/.test(p.xml)) ? find((p) => isSection(p) && /pageBreakBefore/.test(p.xml), "section heading") : null,
+      composerFirst: find(isComposer, "composer"),
+      composer: (paras.slice(firstComposerIndex + 1).find((p) => isComposer(p) && p.xml !== paras[firstComposerIndex].xml.replace(/>[^<]*<\/w:t>/, "")) || paras[firstComposerIndex]).xml,
+      workParent: find((p) => !isSection(p) && !isComposer(p) && !indented(p) && keep(p) && paras.indexOf(p) > 1, "work with movements"),
+      work: find((p) => !isSection(p) && !isComposer(p) && !indented(p) && !keep(p) && paras.indexOf(p) > 1, "work"),
+      book: find((p) => indented(p) && /<w:b\/>/.test(p.xml), "book heading"),
+      sub: find((p) => indented(p) && !/<w:b\/>/.test(p.xml), "movement"),
+    };
+    // The second and later composers in a section have a little more space above.
+    const firstSpacing = (T.composerFirst.match(/w:before="(\d+)"/) || [])[1];
+    const later = paras.filter(isComposer).map((p) => p.xml).find((x) => (x.match(/w:before="(\d+)"/) || [])[1] !== firstSpacing);
+    if (later) T.composer = later;
+    const fill = (tpl, text) => tpl.replace(/(<w:t(?:\s[^>]*)?>)[\s\S]*?(<\/w:t>)/, (_, a, b) => a + xmlEsc(text) + b);
+    let body = T.head;
+    sections.forEach((s, si) => {
+      body += fill(si && T.sectionNewPage ? T.sectionNewPage : T.section, `${s.name.toUpperCase()} REPERTOIRE`);
+      s.composers.forEach((c, ci) => {
+        body += fill(ci ? T.composer : T.composerFirst, c.name);
+        for (const w of c.works) {
+          body += fill(w.subs.length ? T.workParent : T.work, w.title);
+          for (const x of w.subs) body += fill(boldBook(w, x) ? T.book : T.sub, x.text);
+        }
+      });
+    });
+    doc.data = utf8Encode(xml.slice(0, bodyStart) + body + xml.slice(bodyEnd));
+    return bytesToB64(zip(files));
+  }
+
+  // Measured from the current Repertoire List: 1in margins (0.9in at the bottom),
+  // Cambria (shown as Caladea) for headings, Libre Baskerville for works.
+  const REP_PAGE = { width: 612, height: 792, top: 72, bottom: 64.8, left: 72, right: 72 };
+
+  /// The PDF layout of the repertoire list. Font files are loaded from the app.
+  function repertoireHtml(sections, title, subtitle) {
+    const face = (family, file, style, weight) => `@font-face{font-family:"${family}";src:url("${file}");font-style:${style};font-weight:${weight}}`;
+    const css = [
+      face("Caladea", "Caladea-Regular.ttf", "normal", 400), face("Caladea", "Caladea-Bold.ttf", "normal", 700),
+      face("Caladea", "Caladea-Italic.ttf", "italic", 400), face("Libre Baskerville", "LibreBaskerville-Regular.ttf", "normal", 400),
+      face("Libre Baskerville", "LibreBaskerville-Bold.ttf", "normal", 700),
+      `body{margin:0;color:#000;font-family:"Libre Baskerville",serif}`,
+      `p{margin:0;orphans:2;widows:2}`,
+      `.t{font-family:Caladea,serif;font-size:26pt;line-height:32pt;color:#3B3029}`,
+      `.st{font-size:10pt;line-height:14pt;padding-bottom:10pt;border-bottom:0.75pt solid #B9A692}`,
+      `.sec{font-family:Caladea,serif;font-weight:700;font-size:14pt;line-height:18pt;letter-spacing:1.4pt;margin-top:18pt}`,
+      `.sec.np{break-before:page;page-break-before:always;margin-top:0}`,
+      `.c{font-family:Caladea,serif;font-style:italic;font-size:12pt;line-height:16pt;margin-top:16pt;padding-top:8pt;border-top:0.5pt solid #BFB6AE;margin-bottom:1pt}`,
+      `.c.f{margin-top:14pt}`,
+      `.w{font-size:10pt;line-height:17.5pt}`,
+      `.s{font-size:9.5pt;line-height:15.75pt;padding-left:28pt}`,
+      `.b{font-weight:700}`,
+      `.keep{break-inside:avoid;page-break-inside:avoid}`,
+    ].join("\n");
+    // Lines Word keeps with the next one are grouped so a page never breaks between them.
+    let out = `<p class="t">${htmlEsc(title || "Repertoire List")}</p><p class="st">${htmlEsc(subtitle || "Ryan Zhu")}</p>`;
+    sections.forEach((s, si) => {
+      const lines = [];
+      s.composers.forEach((c, ci) => {
+        lines.push({ html: `<p class="c${ci ? "" : " f"}">${htmlEsc(c.name)}</p>`, keep: true });
+        for (const w of c.works) {
+          lines.push({ html: `<p class="w">${htmlEsc(w.title)}</p>`, keep: w.subs.length > 0 });
+          for (const x of w.subs) lines.push({ html: `<p class="s${boldBook(w, x) ? " b" : ""}">${htmlEsc(x.text)}</p>`, keep: boldBook(w, x) });
+        }
+      });
+      let group = `<p class="sec${si ? " np" : ""}">${htmlEsc(s.name.toUpperCase())} REPERTOIRE</p>`, open = true;
+      for (const l of lines) {
+        if (open) { group += l.html; if (!l.keep) { out += `<div class="keep">${group}</div>`; group = ""; open = false; } }
+        else if (l.keep) { group = l.html; open = true; }
+        else out += l.html;
+      }
+      if (group) out += `<div class="keep">${group}</div>`;
+    });
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${htmlEsc(title || "Repertoire List")}</title><style>${css}</style></head><body>${out}</body></html>`;
+  }
+
+  /// The Repertoire page with its lists rewritten from the given sections, in the page's own markup.
+  function writeRepertoirePage(html, sections) {
+    const first = html.indexOf('<div class="rep-sec">');
+    if (first < 0) throw new Error("The Repertoire page has no repertoire lists to update.");
+    const closeRe = /<\/div>\s*<\/section>|<\/main>/g; closeRe.lastIndex = first;
+    const close = closeRe.exec(html);
+    const end = close ? close.index : html.length;
+    const e = (t) => htmlEsc(String(t).replace(/\s+/g, " ").trim()).replace(/&quot;/g, '"');
+    const lines = sections.filter((s) => s.name && s.composers.length).map((s) =>
+      `<div class="rep-sec"><h2>${e(s.name)}</h2><div class="comps">` +
+      s.composers.filter((c) => c.name && c.works.length).map((c) => `<div class="comp"><h3>${e(c.name)}</h3><ul>` +
+        c.works.filter((w) => String(w.title).trim()).map((w) => {
+          const subs = (w.subs || []).filter((x) => String(x.text).trim());
+          return `<li>${e(w.title)}` + (subs.length ? `<ul>${subs.map((x) => `<li${x.book ? ' class="bk"' : ""}>${e(x.text)}</li>`).join("")}</ul>` : "") + "</li>";
+        }).join("") + "</ul></div>").join("") + "</div></div>");
+    if (!lines.length) throw new Error("The repertoire would be empty.");
+    return html.slice(0, first) + lines.join("\n") + "\n" + html.slice(end);
+  }
+
+  /// Sorts by surname, as the Solo Piano list is.
+  const surname = (name) => { const p = String(name).trim().split(/\s+/); return (p[p.length - 1] || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
+  function isSortedBySurname(composers) {
+    for (let i = 1; i < composers.length; i++) if (surname(composers[i - 1].name) > surname(composers[i].name)) return false;
+    return true;
+  }
+
+  /// The Word file and PDF layout for the repertoire list, from the Repertoire page.
+  function updateRepertoire(docxB64, repertoireHtmlPage) {
+    const sections = parseRepertoire(repertoireHtmlPage);
+    if (!sections.length) throw new Error("No repertoire was found on the Repertoire page.");
+    const files = unzip(b64ToBytes(docxB64));
+    const paras = paragraphsOf(utf8Decode(files.find((f) => f.name === "word/document.xml").data));
+    const head = paras.filter((p) => p.text.trim()).slice(0, 2).map((p) => p.text.trim());
+    const works = sections.reduce((n, s) => n + s.composers.reduce((m, c) => m + c.works.length, 0), 0);
+    return { sections: sections.length, composers: sections.reduce((n, s) => n + s.composers.length, 0), works,
+      docx: repertoireDocx(docxB64, sections), pdfHtml: repertoireHtml(sections, head[0], head[1]) };
+  }
+
+  root.MediaKit = { REP_PAGE, kitRepertoire, writeRepertoirePage, isSortedBySurname, surname, parseRepertoire, repertoireHtml, updateRepertoire, kitBios, relabelKit, PAGE, readBio, updateBio, countWords, bioHtml, unzip: (b64) => unzip(b64ToBytes(b64)).map((f) => f.name), b64ToBytes, bytesToB64, utf8Decode };
 })(typeof globalThis !== "undefined" ? globalThis : this);

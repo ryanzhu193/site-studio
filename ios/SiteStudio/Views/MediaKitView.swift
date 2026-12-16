@@ -25,6 +25,19 @@ struct MediaKitView: View {
             } header: { Text("Biographies") } footer: {
                 Text("Edit the text and the app makes the new Word file and PDF for you, in the same look as now. The About page has its own text and isn't changed.")
             }
+            if let kit = studio.repertoireKit {
+                Section {
+                    NavigationLink { RepertoireEditorView() } label: { Text("Edit the repertoire") }
+                    NavigationLink { RepertoireRebuildView(kit: kit) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Rebuild from the Repertoire page")
+                            Text("\(kit.pdf) · \(kit.docx)").font(.caption).foregroundStyle(Theme.soft)
+                        }
+                    }
+                } header: { Text("Repertoire list") } footer: {
+                    Text("Editing the repertoire here changes the Repertoire page and rebuilds the PDF and Word file to match. Use Rebuild if the page was changed some other way.")
+                }
+            }
         }
         .studioBackground()
         .navigationTitle("Media kit")
@@ -88,7 +101,7 @@ struct BioEditorView: View {
                 Section {
                     Button("Preview the new PDF") { build() }
                         .buttonStyle(PillButtonStyle())
-                        .disabled(!changed)
+                        .disabled(!changed || status != nil)
                 } footer: {
                     Text("Nothing goes live yet. You'll see the PDF first, then save it as a proposed change to publish from the Website tab.")
                 }
@@ -141,11 +154,15 @@ struct BioEditorView: View {
 
     private func build() {
         guard let docx else { return }
-        do {
-            draft = try studio.makeBioDraft(bio, docx: docx, paragraphs: paragraphs)
-            errorText = nil
-            showPDF = true
-        } catch { errorText = error.localizedDescription }
+        Task {
+            status = "Making the PDF"
+            defer { status = nil }
+            do {
+                draft = try await studio.makeBioDraft(bio, docx: docx, paragraphs: paragraphs)
+                errorText = nil
+                showPDF = true
+            } catch { errorText = error.localizedDescription }
+        }
     }
 
     private func save(_ draft: BioDraft) {
@@ -173,5 +190,66 @@ struct PDFPreview: UIViewRepresentable {
     }
     func updateUIView(_ view: PDFView, context: Context) {
         view.document = PDFDocument(data: data)
+    }
+}
+
+// Rebuilds the Repertoire List PDF and Word file from the live Repertoire page.
+struct RepertoireRebuildView: View {
+    @EnvironmentObject var studio: Studio
+    let kit: KitFile
+    @State private var draft: RepertoireDraft?
+    @State private var status: String?
+    @State private var errorText: String?
+    @State private var saved: PullRequest?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let draft {
+                PDFPreview(data: draft.pdf)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(draft.update.composers) composers, \(draft.update.works) works, in the same layout as now.")
+                        .font(.subheadline)
+                    if let saved {
+                        Label("Saved as a proposed change.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Link("Open it on GitHub", destination: saved.url)
+                    } else {
+                        Button("Save as a proposed change") { save(draft) }
+                            .buttonStyle(PillButtonStyle())
+                            .frame(maxWidth: .infinity)
+                            .disabled(status != nil)
+                    }
+                    if let status { HStack { ProgressView(); Text(status).font(.footnote) } }
+                    if let errorText { Text(errorText).font(.footnote).foregroundStyle(.red) }
+                }
+                .padding()
+            } else if let errorText {
+                Text(errorText).foregroundStyle(.red).padding()
+                Spacer()
+            } else {
+                Spacer()
+                HStack { ProgressView(); Text(status ?? "Rebuilding the repertoire list…") }
+                Spacer()
+            }
+        }
+        .studioBackground()
+        .navigationTitle("Repertoire list")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await build() }
+    }
+
+    private func build() async {
+        guard draft == nil else { return }
+        await studio.loadSite(force: true)
+        guard let page = studio.site?.text["repertoire.html"] else { errorText = "The Repertoire page wasn't found."; return }
+        do { draft = try await studio.rebuildRepertoire(page: page) } catch { errorText = error.localizedDescription }
+    }
+
+    private func save(_ draft: RepertoireDraft) {
+        Task {
+            do {
+                saved = try await studio.proposeRepertoire(draft) { s in Task { @MainActor in status = s } }
+            } catch { errorText = error.localizedDescription }
+            status = nil
+        }
     }
 }

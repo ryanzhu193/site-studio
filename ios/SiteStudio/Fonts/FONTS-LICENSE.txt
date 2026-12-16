@@ -1,0 +1,7 @@
+Fonts used to print the Repertoire List PDF, matching the current file.
+
+Caladea: Copyright 2012 The Caladea Project Authors (https://github.com/huertatipografica/Caladea)
+Libre Baskerville: Copyright 2012 The Libre Baskerville Project Authors (https://github.com/impallari/Libre-Baskerville)
+
+Both are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+They are bundled unmodified, as the license allows.

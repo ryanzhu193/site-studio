@@ -26,8 +26,8 @@ struct WebsiteView: View {
                 } else {
                     Section {
                         NavigationLink { CheckView() } label: { Label("Check my site", systemImage: "checkmark.shield") }
-                        NavigationLink { MediaKitView() } label: { Label("Media kit biographies", systemImage: "doc.richtext") }
-                    } footer: { Text("Check looks for broken links, house-rule slips, finished concerts and more. Media kit rebuilds the bio PDFs and Word files when you edit them.") }
+                        NavigationLink { MediaKitView() } label: { Label("Media kit: bios and repertoire", systemImage: "doc.richtext") }
+                    } footer: { Text("Check looks for broken links, house-rule slips, finished concerts and more. Media kit lets you edit the bios and repertoire, and rebuilds their PDFs and Word files.") }
                     liveSection
                     waitingSection
                     historySection

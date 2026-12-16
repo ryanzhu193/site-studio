@@ -242,16 +242,60 @@ final class Studio: ObservableObject {
     func countWords(_ paragraphs: [String]) -> Int { engine?.countWords(paragraphs) ?? 0 }
 
     /// Builds the new Word file, PDF and Media Kit label for an edited biography.
-    func makeBioDraft(_ bio: KitBio, docx: String, paragraphs: [String]) throws -> BioDraft {
+    func makeBioDraft(_ bio: KitBio, docx: String, paragraphs: [String]) async throws -> BioDraft {
         guard let engine else { throw StudioError("The editing engine isn't running.") }
         let update = try engine.updateBio(docx: docx, paragraphs: paragraphs)
-        let pdf = PDFMaker.letterPDF(html: update.pdfHtml)
+        let pdf = try await PDFMaker.letterPDF(html: update.pdfHtml, margins: .bio)
         var kit: String?
         if let html = site?.text["media-kit.html"] {
             let relabelled = try engine.relabelKit(html, docx: bio.docx, words: update.words)
             if relabelled != html { kit = relabelled }
         }
         return BioDraft(bio: bio, update: update, pdf: pdf, mediaKitHTML: kit)
+    }
+
+    /// The Repertoire List files on the Media Kit page, if there are any.
+    var repertoireKit: KitFile? {
+        guard let html = site?.text["media-kit.html"] else { return nil }
+        return engine?.kitRepertoire(html)
+    }
+
+    /// Rebuilds the Repertoire List Word file and PDF from a version of the Repertoire page.
+    func rebuildRepertoire(page: String) async throws -> RepertoireDraft {
+        guard let site, let engine else { throw StudioError("Your website hasn't been read yet.") }
+        guard let kit = repertoireKit else { throw StudioError("The Media Kit page doesn't link a repertoire list Word file and PDF.") }
+        let docx = try await settings.github.fileBase64(kit.docx, ref: site.sha)
+        let update = try engine.updateRepertoire(docx: docx, page: page)
+        let pdf = try await PDFMaker.letterPDF(html: update.pdfHtml, margins: .repertoire)
+        return RepertoireDraft(docxPath: kit.docx, pdfPath: kit.pdf, update: update, pdf: pdf)
+    }
+
+    /// The Repertoire page as editable lists.
+    func repertoireSections() throws -> [RepSection] {
+        guard let page = site?.text["repertoire.html"], let engine else { throw StudioError("The Repertoire page wasn't found.") }
+        return try engine.parseRepertoire(page)
+    }
+
+    /// A change to the Repertoire page from edited lists, ready to preview like any other change.
+    func repertoireResult(_ sections: [RepSection]) throws -> ApplyResult {
+        guard let page = site?.text["repertoire.html"], let engine else { throw StudioError("The Repertoire page wasn't found.") }
+        let next = try engine.writeRepertoirePage(page, sections: sections)
+        guard next != page else { throw StudioError("Nothing has changed yet.") }
+        return ApplyResult(changes: ["repertoire.html": FileChange(text: next, base64: nil, attachment: nil)],
+                           summary: "Update the repertoire list.", errors: [], notes: [], pages: ["repertoire.html"])
+    }
+
+    /// Where a new composer goes: in surname order when the list is already in that order, otherwise at the end.
+    func insertComposer(_ composer: RepComposer, into list: inout [RepComposer]) {
+        guard let engine, engine.surnameSorted(list) else { list.append(composer); return }
+        let key = engine.surname(composer.name)
+        let index = list.firstIndex { engine.surname($0.name) > key } ?? list.count
+        list.insert(composer, at: index)
+    }
+
+    func proposeRepertoire(_ draft: RepertoireDraft, status: @escaping (String) -> Void) async throws -> PullRequest {
+        let body = "**Made in the Site Studio app.**\n\n**What changes:** the Repertoire List PDF and Word file were rebuilt from the Repertoire page (\(draft.update.composers) composers, \(draft.update.works) works), in the existing layout.\n\nFiles: \(draft.changes.keys.sorted().joined(separator: ", "))"
+        return try await proposeChanges(draft.changes, title: "Rebuild the repertoire list PDF and Word file", body: body, slug: "repertoire-list", status: status)
     }
 
     func proposeBio(_ draft: BioDraft, status: @escaping (String) -> Void) async throws -> PullRequest {

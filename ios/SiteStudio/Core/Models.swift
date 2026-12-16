@@ -232,3 +232,46 @@ struct BioUpdate: Codable {
     var docx: String
     var pdfHtml: String
 }
+
+struct KitFile: Codable, Hashable {
+    var label: String
+    var docx: String
+    var pdf: String
+}
+
+struct RepertoireUpdate: Codable {
+    var sections: Int
+    var composers: Int
+    var works: Int
+    var docx: String
+    var pdfHtml: String
+}
+
+// The Repertoire page as lists (mediakit.js parseRepertoire / writeRepertoirePage).
+struct RepSub: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var text: String
+    var book: Bool
+    enum CodingKeys: String, CodingKey { case text, book }
+}
+
+struct RepWork: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var title: String
+    var subs: [RepSub]
+    enum CodingKeys: String, CodingKey { case title, subs }
+}
+
+struct RepComposer: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var works: [RepWork]
+    enum CodingKeys: String, CodingKey { case name, works }
+}
+
+struct RepSection: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var composers: [RepComposer]
+    enum CodingKeys: String, CodingKey { case name, composers }
+}

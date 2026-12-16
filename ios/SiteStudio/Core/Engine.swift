@@ -124,4 +124,30 @@ extension Date {
     func relabelKit(_ html: String, docx: String, words: Int) throws -> String {
         try JSONDecoder().decode(String.self, from: call("relabelKit", [html, docx, words], in: "MediaKit"))
     }
+
+    func kitRepertoire(_ mediaKitHTML: String) -> KitFile? {
+        try? JSONDecoder().decode(KitFile?.self, from: call("kitRepertoire", [mediaKitHTML], in: "MediaKit"))
+    }
+
+    func updateRepertoire(docx base64: String, page: String) throws -> RepertoireUpdate {
+        try JSONDecoder().decode(RepertoireUpdate.self, from: call("updateRepertoire", [base64, page], in: "MediaKit"))
+    }
+
+    func parseRepertoire(_ page: String) throws -> [RepSection] {
+        try JSONDecoder().decode([RepSection].self, from: call("parseRepertoire", [page], in: "MediaKit"))
+    }
+
+    func writeRepertoirePage(_ page: String, sections: [RepSection]) throws -> String {
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(sections))
+        return try JSONDecoder().decode(String.self, from: call("writeRepertoirePage", [page, json], in: "MediaKit"))
+    }
+
+    func surnameSorted(_ composers: [RepComposer]) -> Bool {
+        guard let json = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(composers)) else { return false }
+        return (try? JSONDecoder().decode(Bool.self, from: call("isSortedBySurname", [json], in: "MediaKit"))) ?? false
+    }
+
+    func surname(_ name: String) -> String {
+        (try? JSONDecoder().decode(String.self, from: call("surname", [name], in: "MediaKit"))) ?? name.lowercased()
+    }
 }
