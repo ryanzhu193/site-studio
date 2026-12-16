@@ -28,6 +28,7 @@ struct HomeView: View {
                         .padding(.top, 8)
 
                     if let shared = inbox.attachment { sharedCard(shared) }
+                    if let link = inbox.link { linkCard(link) }
                     if settings.hasGitHub, studio.site != nil, let finished = studio.finishedConcerts {
                         VStack(alignment: .leading, spacing: 10) {
                             Label(finished.message, systemImage: "calendar.badge.clock").font(.subheadline)
@@ -79,6 +80,34 @@ struct HomeView: View {
             }
             .font(.subheadline)
             Button("Ignore it", role: .cancel) { inbox.attachment = nil }.font(.subheadline)
+        }
+        .card()
+    }
+
+    private func linkCard(_ link: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(ShareInbox.isYouTube(link) ? "You shared a YouTube video." : "You shared a link.", systemImage: "link")
+                .font(.subheadline)
+            Text(link).font(.caption).foregroundStyle(Theme.soft).lineLimit(2)
+            if ShareInbox.isYouTube(link) {
+                Button(ActionKind.addRecording.label) {
+                    var d = ActionDraft()
+                    d.kind = ActionKind.addRecording.rawValue
+                    d.url = link
+                    inbox.link = nil
+                    attachments = []
+                    draft = d
+                    showForm = true
+                }
+                .buttonStyle(PillButtonStyle(prominent: false))
+            }
+            Button("Describe it in my own words") {
+                request = request.isEmpty ? link + " " : request + "\n" + link
+                inbox.link = nil
+                typing = true
+            }
+            .font(.subheadline)
+            Button("Ignore it", role: .cancel) { inbox.link = nil }.font(.subheadline)
         }
         .card()
     }

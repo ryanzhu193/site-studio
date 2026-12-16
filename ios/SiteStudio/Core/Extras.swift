@@ -64,6 +64,16 @@ extension GitHub {
 @MainActor
 final class Inbox: ObservableObject {
     @Published var attachment: Attachment?
+    /// A web link shared from the Share menu (for example a YouTube video).
+    @Published var link: String?
+
+    /// Picks up anything sent from the Share menu.
+    func collectShared(studio: Studio, from url: URL? = nil) {
+        if let url, let l = ShareInbox.link(from: url) { link = l }
+        let (files, links) = ShareInbox.take()
+        if let last = links.last { link = last }
+        if let file = files.last { receive(file, studio: studio) }
+    }
 
     func receive(_ url: URL, studio: Studio) {
         let ext = url.pathExtension.lowercased()
