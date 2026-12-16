@@ -14,6 +14,10 @@ targets:
     platform: iOS
     sources:
       - path: SiteStudio
+    dependencies:
+      # llama.cpp runs the downloadable on-device AI. The build downloads it (see ios.yml).
+      - framework: Frameworks/llama.xcframework
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ryanzhupiano.sitestudio

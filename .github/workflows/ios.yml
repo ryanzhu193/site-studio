@@ -20,6 +20,17 @@ jobs:
       - name: Test the editing engine
         run: node ios/tests/engine-test.cjs
 
+      - name: Download llama.cpp (runs the on-device AI)
+        working-directory: ios
+        env:
+          LLAMA_TAG: b13350
+        run: |
+          mkdir -p Frameworks
+          curl -fsSL -o llama.zip "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/llama-${LLAMA_TAG}-xcframework.zip"
+          unzip -q llama.zip -d llama-unzipped
+          mv "$(find llama-unzipped -type d -name 'llama.xcframework' | head -1)" Frameworks/
+          ls Frameworks/llama.xcframework
+
       - name: Install XcodeGen
         run: brew install xcodegen
 

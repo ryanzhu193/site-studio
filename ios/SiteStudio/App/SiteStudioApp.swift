@@ -4,6 +4,7 @@ import SwiftUI
 struct SiteStudioApp: App {
     @StateObject private var settings: AppSettings
     @StateObject private var studio: Studio
+    @StateObject private var localModel = LocalModelStore()
 
     init() {
         let settings = AppSettings()
@@ -16,6 +17,7 @@ struct SiteStudioApp: App {
             RootView()
                 .environmentObject(settings)
                 .environmentObject(studio)
+                .environmentObject(localModel)
                 .tint(Theme.ink)
         }
     }
@@ -24,6 +26,7 @@ struct SiteStudioApp: App {
 struct RootView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var studio: Studio
+    @EnvironmentObject var localModel: LocalModelStore
     @State private var tab = 0
 
     var body: some View {
@@ -44,6 +47,9 @@ struct RootView: View {
             await studio.loadSite()
             await studio.refreshPending()
         }
+        .onChange(of: localModel.isDownloaded) { _, _ in studio.objectWillChange.send() }
+        .onChange(of: settings.engine) { _, _ in studio.objectWillChange.send() }
+        .onChange(of: settings.geminiKey) { _, _ in studio.objectWillChange.send() }
         .alert("Something went wrong", isPresented: Binding(get: { studio.errorMessage != nil }, set: { if !$0 { studio.errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

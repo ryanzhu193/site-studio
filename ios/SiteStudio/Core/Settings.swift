@@ -34,12 +34,13 @@ enum Keychain {
 }
 
 enum AIEngineChoice: String, CaseIterable, Identifiable {
-    case automatic, apple, gemini, formsOnly
+    case automatic, apple, local, gemini, formsOnly
     var id: String { rawValue }
     var label: String {
         switch self {
         case .automatic: return "Automatic"
         case .apple: return "Apple Intelligence (on this device)"
+        case .local: return "Downloaded AI (on this device)"
         case .gemini: return "Google Gemini (free, online)"
         case .formsOnly: return "No AI, forms only"
         }
