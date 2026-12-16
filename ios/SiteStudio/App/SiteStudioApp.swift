@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct SiteStudioApp: App {
@@ -59,11 +60,19 @@ struct RootView: View {
 }
 
 enum Theme {
-    static let cream = Color(red: 0.965, green: 0.937, blue: 0.894)
-    static let paper = Color(red: 0.984, green: 0.969, blue: 0.945)
-    static let tan = Color(red: 0.776, green: 0.682, blue: 0.561)
-    static let ink = Color(red: 0.165, green: 0.141, blue: 0.125)
-    static let soft = Color(red: 0.42, green: 0.37, blue: 0.33)
+    // Each colour has a light and a dark version; iPhone picks the one that matches Light or Dark Mode.
+    static let cream = adaptive(light: (0.965, 0.937, 0.894), dark: (0.110, 0.094, 0.082))
+    static let paper = adaptive(light: (0.984, 0.969, 0.945), dark: (0.165, 0.145, 0.125))
+    static let tan = adaptive(light: (0.776, 0.682, 0.561), dark: (0.620, 0.540, 0.440))
+    static let ink = adaptive(light: (0.165, 0.141, 0.125), dark: (0.945, 0.914, 0.867))
+    static let soft = adaptive(light: (0.42, 0.37, 0.33), dark: (0.74, 0.68, 0.61))
+
+    private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(UIColor { traits in
+            let c = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
 
     static func heading(_ size: CGFloat = 30) -> Font { .system(size: size, weight: .light, design: .serif) }
 }
@@ -86,6 +95,8 @@ struct PillButtonStyle: ButtonStyle {
 
 extension View {
     func studioBackground() -> some View {
-        self.scrollContentBackground(.hidden).background(Theme.cream.ignoresSafeArea())
+        self.scrollContentBackground(.hidden)
+            .background(Theme.cream.ignoresSafeArea())
+            .foregroundStyle(Theme.ink)
     }
 }
