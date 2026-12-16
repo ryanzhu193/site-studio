@@ -1,0 +1,110 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var studio: Studio
+    @State private var testing = false
+    @State private var results: [String] = []
+    @State private var confirmForget = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("github_pat_…", text: $settings.githubToken)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField("Website project", text: $settings.repo)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                } header: {
+                    Text("GitHub")
+                } footer: {
+                    Text("Paste the GitHub token from the setup steps. It is kept in this device's Keychain and only sent to GitHub.")
+                }
+
+                Section {
+                    Picker("AI", selection: $settings.engine) {
+                        ForEach(AIEngineChoice.allCases) { Text($0.label).tag($0) }
+                    }
+                    LabeledContent("Apple Intelligence", value: AppleAI.unavailableReason == nil ? "Ready" : "Not available")
+                    if let reason = AppleAI.unavailableReason {
+                        Text(reason).font(.footnote).foregroundStyle(Theme.soft)
+                    }
+                    LabeledContent("In use now", value: studio.interpreter.name)
+                } header: {
+                    Text("Understanding your requests")
+                } footer: {
+                    Text("Automatic uses Apple Intelligence when this device has it (free, private, works offline), and forms otherwise. Google Gemini is only used when you turn on its switch for a request, or choose it here.")
+                }
+
+                Section {
+                    SecureField("AIza… or AQ.…", text: $settings.geminiKey)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    if !settings.geminiModel.isEmpty {
+                        LabeledContent("Model", value: settings.geminiModel)
+                    }
+                } header: {
+                    Text("Google Gemini (optional, free)")
+                } footer: {
+                    Text("Useful on the iPad, which has no Apple Intelligence. Get a free key at aistudio.google.com/apikey. Don't add billing. Google may use free-tier requests to improve its products.")
+                }
+
+                Section {
+                    Button {
+                        Task { await test() }
+                    } label: {
+                        HStack { Text("Test my keys"); if testing { Spacer(); ProgressView() } }
+                    }
+                    .disabled(testing)
+                    ForEach(results, id: \.self) { Text($0).font(.footnote) }
+                }
+
+                Section {
+                    Button("Forget my keys", role: .destructive) { confirmForget = true }
+                } footer: {
+                    Text("Site Studio \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
+                }
+            }
+            .studioBackground()
+            .navigationTitle("Settings")
+            .confirmationDialog("Remove both keys from this device?", isPresented: $confirmForget) {
+                Button("Forget my keys", role: .destructive) { settings.forgetKeys(); results = [] }
+            }
+        }
+    }
+
+    private func test() async {
+        testing = true
+        results = []
+        defer { testing = false }
+        if settings.hasGitHub {
+            do {
+                let name = try await settings.github.test()
+                results.append("✓ GitHub: connected to \(name).")
+                await studio.loadSite(force: true)
+                await studio.refreshPending()
+            } catch {
+                results.append("✗ GitHub: \(error.localizedDescription)")
+            }
+        } else {
+            results.append("✗ GitHub: paste your token first.")
+        }
+        if !settings.geminiKey.isEmpty {
+            do {
+                let models = try await GeminiInterpreter(apiKey: settings.geminiKey, preferredModel: "").listModels()
+                if let first = models.first {
+                    settings.geminiModel = first
+                    results.append("✓ Gemini: key works (using \(first)).")
+                } else {
+                    results.append("✗ Gemini: the key works but no free models were offered.")
+                }
+            } catch {
+                results.append("✗ Gemini: \(error.localizedDescription)")
+            }
+        }
+        if let reason = AppleAI.unavailableReason {
+            results.append("Apple Intelligence: \(reason)")
+        } else {
+            results.append("✓ Apple Intelligence: ready on this device.")
+        }
+    }
+}
