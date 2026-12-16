@@ -35,8 +35,8 @@ struct RootView: View {
             HomeView(openSettings: { tab = 2 })
                 .tabItem { Label("Make a change", systemImage: "pencil.and.outline") }
                 .tag(0)
-            PendingView()
-                .tabItem { Label("Waiting", systemImage: "tray") }
+            WebsiteView()
+                .tabItem { Label("Website", systemImage: "globe") }
                 .badge(studio.pending.count)
                 .tag(1)
             SettingsView()

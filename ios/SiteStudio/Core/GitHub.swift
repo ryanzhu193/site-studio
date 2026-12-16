@@ -14,7 +14,7 @@ struct GitHub {
         return textExtensions.contains((name as NSString).pathExtension.lowercased())
     }
 
-    private func request(_ path: String, method: String = "GET", body: Any? = nil) async throws -> Any? {
+    func request(_ path: String, method: String = "GET", body: Any? = nil) async throws -> Any? {
         guard let url = URL(string: "https://api.github.com" + path) else { throw StudioError("Bad GitHub address.") }
         var req = URLRequest(url: url)
         req.httpMethod = method
@@ -53,7 +53,7 @@ struct GitHub {
         }
     }
 
-    private var r: String { "/repos/\(repo)" }
+    var r: String { "/repos/\(repo)" }
 
     func test() async throws -> String {
         let info = try await request(r) as? [String: Any] ?? [:]
@@ -146,7 +146,7 @@ struct GitHub {
         await deleteBranch(pr.branch)
     }
 
-    private func deleteBranch(_ name: String) async {
+    func deleteBranch(_ name: String) async {
         guard !name.isEmpty else { return }
         _ = try? await request("\(r)/git/refs/heads/\(name)", method: "DELETE")
     }

@@ -94,7 +94,7 @@ struct PreviewView: View {
                 }
                 .buttonStyle(PillButtonStyle())
                 .disabled(saving)
-                Text("Saving doesn't touch the live site. You can publish straight after, or later from Waiting.")
+                Text("Saving doesn't touch the live site. You can publish straight after, or later from the Website tab.")
                     .font(.caption).foregroundStyle(Theme.soft)
             }
         }
