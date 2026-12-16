@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Site Studio</title>
+<meta name="description" content="Edit ryanzhupiano.com by describing the change.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ebe3da">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Site Studio">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css?v=2">
+<script type="module" src="app.js?v=2"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Site <em>Studio</em></div>
+  <nav class="tabs" aria-label="Sections">
+    <button type="button" data-tab="new" aria-current="page">New change</button>
+    <button type="button" data-tab="pending">Waiting <span id="pending-count" class="count" hidden></span></button>
+    <button type="button" data-tab="settings">Settings</button>
+  </nav>
+</header>
+
+<main id="main">
+
+<!-- Setup: shown until both keys are saved -->
+<section id="view-welcome" class="view" hidden>
+  <h1>Welcome</h1>
+  <p>This app edits your website from plain-English requests. Before the first use it needs two keys, which stay on this device only.</p>
+  <p><button type="button" class="btn" data-goto="settings">Add my keys</button></p>
+</section>
+
+<!-- 1. Describe the change -->
+<section id="view-compose" class="view" hidden>
+  <h1>What would you like to change?</h1>
+  <form id="compose-form">
+    <label for="request" class="sr-only">Describe the change</label>
+    <textarea id="request" rows="6" placeholder="For example: add a performance on 14 March 2027 at Wigmore Hall, London, playing Beethoven: Sonata, Op. 13 (Pathétique)"></textarea>
+    <div class="attach-row">
+      <label class="btn ghost small" for="files">Attach photo or file</label>
+      <input id="files" type="file" multiple class="sr-only">
+      <span class="hint">Optional, for a new photo or PDF</span>
+    </div>
+    <ul id="attach-list" class="attach-list"></ul>
+    <button type="submit" class="btn">Continue</button>
+  </form>
+  <details class="examples">
+    <summary>Ideas</summary>
+    <ul>
+      <li><button type="button" class="link">Add a new upcoming performance</button></li>
+      <li><button type="button" class="link">Move last month's concerts to Past performances</button></li>
+      <li><button type="button" class="link">Make the headings on the About page a little smaller</button></li>
+      <li><button type="button" class="link">Replace the photo on the About page with the one I attached</button></li>
+    </ul>
+  </details>
+</section>
+
+<!-- 2. Working -->
+<section id="view-working" class="view" hidden>
+  <h1 id="working-title">Reading your site</h1>
+  <div class="spinner" aria-hidden="true"></div>
+  <p id="working-status" class="status" role="status" aria-live="polite">Starting.</p>
+  <p id="working-thought" class="thought"></p>
+  <p><button type="button" class="btn ghost" id="cancel-btn">Cancel</button></p>
+</section>
+
+<!-- 3. Results: question, options, or a plain answer -->
+<section id="view-result" class="view" hidden>
+  <p class="you-asked">You asked: <span id="you-asked"></span></p>
+  <div id="result-message" class="message"></div>
+  <div id="question-box" hidden>
+    <h1 id="question-text"></h1>
+    <div id="choices" class="choices"></div>
+  </div>
+  <div id="options" class="options"></div>
+  <form id="reply-form" class="reply">
+    <label for="reply" id="reply-label">Anything to add or change?</label>
+    <textarea id="reply" rows="3" placeholder="Type a reply"></textarea>
+    <div class="row">
+      <button type="submit" class="btn">Send</button>
+      <button type="button" class="btn ghost" data-action="start-over">Start over</button>
+    </div>
+  </form>
+  <p id="cost-line" class="cost"></p>
+</section>
+
+<!-- 4. Preview of one option -->
+<section id="view-preview" class="view wide" hidden>
+  <div class="preview-head">
+    <button type="button" class="btn ghost small" id="preview-back">Back</button>
+    <h1 id="preview-title"></h1>
+  </div>
+  <p id="preview-summary" class="message"></p>
+  <div class="preview-controls">
+    <label for="preview-page">Page</label>
+    <select id="preview-page"></select>
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-show="after" aria-pressed="true">New</button>
+      <button type="button" data-show="before" aria-pressed="false">Current</button>
+      <button type="button" data-show="changes" aria-pressed="false">Exact changes</button>
+    </div>
+  </div>
+  <div class="frame-box"><iframe id="preview-frame" title="Preview of the page" sandbox="allow-scripts"></iframe></div>
+  <div id="diff-box" class="diff" hidden></div>
+  <div class="row sticky-actions">
+    <button type="button" class="btn" id="approve-btn">Use this change</button>
+    <button type="button" class="btn ghost" id="adjust-btn">Adjust it</button>
+  </div>
+</section>
+
+<!-- 5. Publishing and done -->
+<section id="view-publish" class="view" hidden>
+  <h1 id="publish-title">Saving your change</h1>
+  <div class="spinner" id="publish-spinner" aria-hidden="true"></div>
+  <p id="publish-status" class="status" role="status" aria-live="polite"></p>
+  <div id="publish-done" hidden>
+    <p id="publish-text"></p>
+    <p class="row">
+      <button type="button" class="btn" id="merge-btn">Publish to my website now</button>
+      <a class="btn ghost" id="pr-link" target="_blank" rel="noopener">See it on GitHub</a>
+    </p>
+    <p class="hint">Not ready? It will wait under "Waiting" until you publish or discard it.</p>
+    <p><button type="button" class="btn ghost" data-action="start-over">Make another change</button></p>
+  </div>
+</section>
+
+<!-- Waiting (open pull requests) -->
+<section id="view-pending" class="view" hidden>
+  <h1>Waiting to publish</h1>
+  <p class="hint">Changes that are saved but not yet on your website.</p>
+  <div id="pending-list" class="pending-list"></div>
+  <p><button type="button" class="btn ghost small" id="pending-refresh">Refresh</button></p>
+</section>
+
+<!-- Settings -->
+<section id="view-settings" class="view" hidden>
+  <h1>Settings</h1>
+  <p class="hint">Your keys are kept on this device only. They are sent only to the AI company you choose and to GitHub, never anywhere else.</p>
+  <form id="settings-form">
+    <fieldset>
+      <legend>AI</legend>
+      <label for="set-provider">AI company</label>
+      <select id="set-provider"></select>
+      <label for="set-api-key">AI key</label>
+      <input id="set-api-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
+      <p class="hint small" id="key-hint"></p>
+      <label for="set-model">Model</label>
+      <select id="set-model"></select>
+      <label for="set-model-custom" id="set-model-custom-label" hidden>Model name</label>
+      <input id="set-model-custom" type="text" autocapitalize="off" spellcheck="false" hidden>
+      <label for="set-effort">Care</label>
+      <select id="set-effort">
+        <option value="medium">Standard (quicker)</option>
+        <option value="high">Careful (recommended)</option>
+        <option value="xhigh">Extra careful (slower)</option>
+      </select>
+    </fieldset>
+    <fieldset>
+      <legend>GitHub</legend>
+      <label for="set-gh-token">GitHub token</label>
+      <input id="set-gh-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_...">
+      <p class="hint small">Make one at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub token settings</a>: only the website project, with Contents and Pull requests set to Read and write.</p>
+      <label for="set-repo">Website project</label>
+      <input id="set-repo" type="text" autocapitalize="off" spellcheck="false" placeholder="ryanzhu193/ryanzhupiano-site">
+    </fieldset>
+    <div class="row">
+      <button type="submit" class="btn">Save</button>
+      <button type="button" class="btn ghost" id="test-btn">Test my keys</button>
+    </div>
+    <p id="settings-status" class="status" role="status" aria-live="polite"></p>
+  </form>
+  <details class="examples">
+    <summary>Remove keys from this device</summary>
+    <p><button type="button" class="btn ghost small" id="forget-btn">Remove my keys</button></p>
+  </details>
+  <p class="hint small">Site Studio <span id="app-version"></span></p>
+</section>
+
+<div id="toast" class="toast" role="alert" hidden></div>
+</main>
+</body>
+</html>
