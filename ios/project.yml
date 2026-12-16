@@ -81,8 +81,6 @@ targets:
         PRODUCT_NAME: SiteStudioShare
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
-        # Lets the "Open Site Studio" button work. Fine for a sideloaded app.
-        APPLICATION_EXTENSION_API_ONLY: NO
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO

@@ -22,17 +22,20 @@ final class ShareViewController: UIViewController {
         extensionContext?.completeRequest(returningItems: nil)
     }
 
-    /// Share menus can't open apps directly, so this asks iOS the same way a tapped link would.
+    /// Share menus aren't given a way to open apps, so this asks iOS the same way a tapped link would.
     private func openApp() {
         var link = URLComponents()
         link.scheme = ShareInbox.scheme
         link.host = "share"
         if let l = model.linkForURL { link.queryItems = [URLQueryItem(name: "link", value: l)] }
         guard let url = link.url else { finish(); return }
+        // Walk up to the app object and call its open-a-link method by name.
+        typealias OpenURL = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, AnyObject?) -> Void
+        let selector = NSSelectorFromString("openURL:options:completionHandler:")
         var responder: UIResponder? = self
         while let r = responder {
-            if let app = r as? UIApplication {
-                app.open(url, options: [:], completionHandler: nil)
+            if r.responds(to: selector), let imp = r.method(for: selector) {
+                unsafeBitCast(imp, to: OpenURL.self)(r, selector, url as NSURL, NSDictionary(), nil)
                 break
             }
             responder = r.next
