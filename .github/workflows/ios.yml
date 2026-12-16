@@ -53,6 +53,15 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R "build/Build/Products/Release-iphoneos/Site Studio.app" Payload/
+          # Sign with a placeholder ("ad hoc") signature only to record which
+          # permissions the app needs (the shared folder for the Share menu).
+          # SideStore replaces this signature with Ryan's own when installing.
+          APP="Payload/Site Studio.app"
+          ls "$APP/PlugIns"
+          for f in "$APP"/Frameworks/*.framework; do codesign --force --sign - "$f"; done
+          codesign --force --sign - --entitlements Entitlements/Share.entitlements "$APP/PlugIns/SiteStudioShare.appex"
+          codesign --force --sign - --entitlements Entitlements/SiteStudio.entitlements "$APP"
+          codesign -d --entitlements - "$APP/PlugIns/SiteStudioShare.appex"
           zip -qry SiteStudio.ipa Payload
           ls -lh SiteStudio.ipa
 

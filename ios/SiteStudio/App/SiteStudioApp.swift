@@ -31,6 +31,7 @@ struct RootView: View {
     @EnvironmentObject var studio: Studio
     @EnvironmentObject var localModel: LocalModelStore
     @EnvironmentObject var inbox: Inbox
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab = 0
 
     var body: some View {
@@ -47,8 +48,14 @@ struct RootView: View {
                 .tag(2)
         }
         .onOpenURL { url in
-            inbox.receive(url, studio: studio)
+            if url.scheme == ShareInbox.scheme { inbox.collectShared(studio: studio, from: url) }
+            else { inbox.receive(url, studio: studio) }
             tab = 0
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            inbox.collectShared(studio: studio)
+            if inbox.attachment != nil || inbox.link != nil { tab = 0 }
         }
         .task {
             await AppExpiry.scheduleReminder()
