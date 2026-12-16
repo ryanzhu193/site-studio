@@ -192,3 +192,22 @@ func pageName(_ file: String) -> String {
         .replacingOccurrences(of: "-", with: " ")
         .capitalized
 }
+
+// One result of "Check my site".
+struct CheckItem: Codable, Identifiable, Hashable {
+    var id: String { "\(level)|\(page)|\(message)" }
+    var level: String // problem, warning, ok
+    var area: String
+    var message: String
+    var page: String
+    var fix: String
+    var safe: Bool
+    var needsText: Bool
+}
+
+struct OutsideLink: Codable, Hashable {
+    var url: String
+    var pages: [String]
+    var youtubeId: String
+    var form: Bool
+}

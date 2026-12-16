@@ -687,6 +687,196 @@
     return `<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#f4efe9;color:#3b3029;font:12px/1.5 ui-monospace,Menlo,monospace}h3{font-size:13px;margin:12px}.ln{white-space:pre-wrap;word-break:break-word;padding:0 12px}.add{background:#dfe9d6;color:#24401f}.del{background:#f1d9d4;color:#6b2219;text-decoration:line-through}.gap{color:#5f5046;padding:2px 12px}</style>${out.join("")}`;
   }
 
+
+  // ---------- Site check: a fixed list of house-rule and health checks ----------
+  const MENU = ["Home", "About", "Performances", "Repertoire", "Recordings", "Media Kit", "Contact"];
+
+  function check(files, paths, today) {
+    const out = [];
+    const all = new Set(paths && paths.length ? paths : Object.keys(files));
+    const add = (level, area, message, page, extra) => out.push(Object.assign({ level, area, message, page: page || "", fix: "", safe: false, needsText: false }, extra || {}));
+    const pages = Object.keys(files).filter((f) => /\.html?$/.test(f) && f.indexOf("/") < 0).sort();
+    const label = (f) => pageLabel(f);
+
+    // Domain and layout
+    if (!all.has("CNAME") || !clean(files.CNAME || "")) add("problem", "Domain", "The CNAME file is missing or empty. It connects ryanzhupiano.com, so the site may not load at that address.");
+    const nested = [...all].filter((p) => p.indexOf("/") >= 0 && !/^\.(github|claude)\//.test(p));
+    if (nested.length) add("warning", "Files", `${nested.length} file${nested.length > 1 ? "s are" : " is"} inside folders (${nested.slice(0, 3).join(", ")}). The house rule is to keep everything in the top folder.`);
+
+    // Menu, version labels, titles
+    const versions = {};
+    for (const f of pages) {
+      const html = files[f];
+      const nav = html.match(/<nav id="site-menu"[\s\S]*?<\/nav>/);
+      if (!nav) add("problem", "Menu", "This page has no menu.", f);
+      else {
+        const items = [];
+        const re = /<a [^>]*>([\s\S]*?)<\/a>/g; let m;
+        while ((m = re.exec(nav[0]))) items.push(clean(stripTags(m[1])));
+        if (items.join("|") !== MENU.join("|")) add("problem", "Menu", `The menu reads "${items.join(", ")}" instead of "${MENU.join(", ")}".`, f);
+      }
+      for (const asset of ["style.css", "site.js"]) {
+        const m = html.match(new RegExp(asset.replace(".", "\\.") + "(\\?v=([\\w]+))?[\"']"));
+        if (!m) add("warning", "Style", `This page doesn't load ${asset}.`, f);
+        else if (!m[2]) add("warning", "Style", `This page loads ${asset} without a version label, so phones may show an old copy.`, f);
+        else (versions[asset] = versions[asset] || {})[m[2]] = (versions[asset][m[2]] || []).concat(f);
+      }
+      if (!/<title>[^<]+<\/title>/.test(html)) add("warning", "Pages", "This page has no title (the name shown in browser tabs and Google).", f);
+    }
+    for (const asset of Object.keys(versions)) {
+      const labels = Object.keys(versions[asset]);
+      if (labels.length > 1) add("problem", "Style", `Pages load different versions of ${asset} (${labels.join(", ")}), so some pages may look out of date. They should all match.`, "", { fix: "versions", safe: true });
+    }
+
+    // Links, photos and files
+    const missing = {};
+    for (const f of pages) {
+      const html = files[f];
+      const re = /\s(href|src)="([^"]+)"/g; let m;
+      while ((m = re.exec(html))) {
+        let u = decode(m[2]).split("#")[0].split("?")[0];
+        if (!u || /^(https?:|mailto:|tel:|data:|javascript:|\/\/)/i.test(u)) continue;
+        u = u.replace(/^\.?\//, "");
+        if (u === "") continue;
+        if (!all.has(u)) (missing[f] = missing[f] || new Set()).add(u);
+      }
+      const imgs = html.match(/<img\b[^>]*>/g) || [];
+      imgs.forEach((t, n) => {
+        if (/\salt="/.test(t)) return;
+        const src = (t.match(/\ssrc="([^"]*)"/) || [])[1] || "a photo";
+        add("warning", "Photos", `The photo ${src} has no description for blind visitors. Type one to add it.`, f, { fix: `alt:${f}|${n}`, needsText: true });
+      });
+    }
+    for (const f of Object.keys(missing)) add("problem", "Links", `Links or photos point to files that don't exist: ${[...missing[f]].slice(0, 5).join(", ")}.`, f);
+
+    // Placeholders
+    for (const f of pages) {
+      const body = files[f].replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, "");
+      const text = stripTags(body);
+      const ph = text.match(/\[[^\]\n]{2,80}\]/g);
+      if (ph) add("warning", "Placeholders", `Still has placeholder text to fill in: ${[...new Set(ph)].slice(0, 4).join(", ")}.`, f);
+    }
+
+    // Contact form
+    const contact = files["contact.html"];
+    if (typeof contact === "string") {
+      const form = contact.match(/<form[^>]*action="([^"]*)"/);
+      if (!form) add("problem", "Booking form", "The Contact page has no booking form.", "contact.html");
+      else if (!/formspree\.io\/f\/\w+/.test(form[1])) add("problem", "Booking form", `The booking form sends to "${form[1]}", not a Formspree address, so inquiries may not reach you.`, "contact.html");
+      const unlabeled = [];
+      const fre = /<(input|textarea|select)\b[^>]*>/g; let fm;
+      while ((fm = fre.exec(contact))) {
+        const t = fm[0];
+        if (/type="(hidden|submit)"/.test(t) || /aria-label=/.test(t)) continue;
+        const wrapped = contact.lastIndexOf("<label", fm.index) > contact.lastIndexOf("</label>", fm.index);
+        const byFor = /id="([^"]+)"/.test(t) && contact.indexOf(`for="${t.match(/id="([^"]+)"/)[1]}"`) >= 0;
+        if (!wrapped && !byFor) unlabeled.push(t);
+      }
+      if (unlabeled.length) add("warning", "Booking form", `${unlabeled.length} form field${unlabeled.length > 1 ? "s have" : " has"} no label for screen readers.`, "contact.html");
+    }
+
+    // Concert listings
+    const perfs = readPerformances(files);
+    if (files[PERF_PAGE] && !perfs) add("warning", "Concerts", "The Performances page isn't in the expected layout, so the concert checks were skipped.", PERF_PAGE);
+    if (perfs) {
+      const tk = todayKey(today);
+      const html = files[PERF_PAGE];
+      const finished = perfs.upcoming.filter((p) => { const d = parseDate(p.date); return d && d.key < tk; });
+      if (finished.length) add("warning", "Concerts", `${finished.length} concert${finished.length > 1 ? "s have" : " has"} finished but ${finished.length > 1 ? "are" : "is"} still under Upcoming (${finished.map((p) => p.date + ", " + p.city).join("; ")}). Move ${finished.length > 1 ? "them" : "it"} to Past?`, PERF_PAGE, { fix: "movePast", safe: true });
+      const seen = {};
+      for (const p of perfs.upcoming.concat(perfs.past)) {
+        const d = parseDate(p.date);
+        if (!d) { add("warning", "Concerts", `A concert's date "${p.date}" couldn't be read.`, PERF_PAGE); continue; }
+        const k = d.key + "|" + clean(p.city).toLowerCase();
+        if (seen[k]) add("warning", "Concerts", `${p.date}, ${p.city} is listed twice.`, PERF_PAGE);
+        seen[k] = true;
+        for (const piece of p.programme) {
+          if (/\bSonata\b/.test(piece) && /\bSonata (No\.|in [A-G])/.test(piece)) add("warning", "Concerts", `"${piece}" (${p.date}): sonatas are written "Composer: Sonata, Op. number", with no number or key.`, PERF_PAGE);
+        }
+      }
+      for (const key of ["upcoming", "past"]) {
+        const list = perfList(html, key + "-list");
+        for (const it of list ? list.items : []) {
+          const noEns = it.inner.replace(/<p class="ens">[\s\S]*?<\/p>/g, "");
+          if (/<(em|i)\b/.test(noEns)) add("warning", "Concerts", `${stripTags(field(it.inner, /<p class="d">([\s\S]*?)<\/p>/))}: italics are only for the orchestra and conductor line.`, PERF_PAGE);
+          if (key === "past" && /class="tix"/.test(it.inner)) add("warning", "Concerts", `${stripTags(field(it.inner, /<p class="d">([\s\S]*?)<\/p>/))} is in Past but still has a Tickets button.`, PERF_PAGE, { fix: "pastTickets", safe: true });
+        }
+      }
+    }
+
+    if (!out.some((x) => x.level === "problem")) add("ok", "Overall", out.length ? "No serious problems. A few small things are worth a look." : "Everything checked looks right.");
+    return out;
+  }
+
+
+  // Mechanical fixes offered by the site check. Each returns a normal change (to preview and save).
+  function fixSite(files, fixes, options) {
+    options = options || {};
+    const out = Object.assign({}, files);
+    const done = [];
+    const errors = [];
+    for (const fx of fixes || []) {
+      const id = typeof fx === "string" ? fx : fx.id;
+      const text = typeof fx === "string" ? "" : clean(fx.text || "");
+      if (id === "versions") {
+        const pages = Object.keys(out).filter((f) => /\.html$/.test(f));
+        const d = todayKey(options.today);
+        const date = String(d).length === 8 ? String(d) : (options.today || "").replace(/-/g, "");
+        const label = nextVersionLabel(pages.map((f) => out[f]), date);
+        for (const f of pages) out[f] = out[f].replace(VERSION_RE, (_, pre) => pre + label);
+        done.push("gives every page the same style version label");
+      } else if (id === "movePast" || id === "pastTickets") {
+        if (typeof out[PERF_PAGE] !== "string") continue;
+        const lists = loadPerfsForEdit(Object.assign({}, files, { [PERF_PAGE]: out[PERF_PAGE] }));
+        const all = lists.upcoming.concat(lists.past);
+        const tk = todayKey(options.today);
+        let n = 0;
+        for (const p of all) {
+          if (id === "movePast" && p.list === "upcoming" && (parseDate(p.date) || { key: Infinity }).key < tk) { p.list = "past"; delete p.raw; n++; }
+          if (id === "pastTickets" && p.list === "past" && p.raw && /class="tix"/.test(p.raw)) { delete p.raw; n++; }
+        }
+        if (!n) continue;
+        out[PERF_PAGE] = writePerformances(out[PERF_PAGE], all.filter((p) => p.list === "upcoming"), all.filter((p) => p.list === "past"));
+        done.push(id === "movePast" ? `moves ${n} finished concert${n > 1 ? "s" : ""} to Past` : `removes ${n} Tickets button${n > 1 ? "s" : ""} from past concerts`);
+      } else if (id.indexOf("alt:") === 0) {
+        const [page, nStr] = id.slice(4).split("|");
+        if (!text) { errors.push("Please type a description of the photo."); continue; }
+        const html = out[page];
+        if (typeof html !== "string") continue;
+        let i = -1;
+        out[page] = html.replace(/<img\b[^>]*>/g, (tag) => {
+          i++;
+          if (String(i) !== nStr || /\salt="/.test(tag)) return tag;
+          return tag.replace(/^<img\b/, `<img alt="${escAttr(text)}"`);
+        });
+        done.push(`adds a photo description on ${pageLabel(page)}`);
+      }
+    }
+    if (!done.length && !errors.length) errors.push("Nothing needed fixing.");
+    const summary = done.length ? "Site check: " + done.join("; ") + "." : "";
+    return finish(files, out, {}, summary, errors, [], done.length && out[PERF_PAGE] !== files[PERF_PAGE] ? PERF_PAGE : null);
+  }
+
+  // Outside links on the site, for the app to test (it never submits the form).
+  function outsideLinks(files) {
+    const seen = {};
+    const own = clean((files.CNAME || "").split("\n")[0]).toLowerCase();
+    for (const f of Object.keys(files).filter((x) => /\.html?$/.test(x))) {
+      const html = files[f].replace(/<script[\s\S]*?<\/script>/g, "");
+      const re = /\s(href|src|action)="(https?:\/\/[^"]+)"/g; let m;
+      while ((m = re.exec(html))) {
+        const u = decode(m[2]);
+        if (/fonts\.(googleapis|gstatic)\.com/.test(u)) continue;
+        if (own && u.toLowerCase().indexOf("//" + own) >= 0) continue; // the site's own pages are checked as files
+        (seen[u] = seen[u] || []).indexOf(f) < 0 && seen[u].push(f);
+      }
+    }
+    return Object.keys(seen).sort().map((url) => {
+      const yt = url.match(/youtube(?:-nocookie)?\.com\/embed\/([\w-]+)/);
+      return { url, pages: seen[url], youtubeId: yt ? yt[1] : "", form: /formspree\.io\/f\//.test(url) };
+    });
+  }
+
   root.SiteEngine = {
     version: "1.0",
     summarize,
@@ -698,5 +888,8 @@
     parseDate: (s) => { const p = parseDate(s); return p ? isoDate(p) : ""; },
     youtubeId,
     nextVersionLabel,
+    check,
+    fix: fixSite,
+    outsideLinks,
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

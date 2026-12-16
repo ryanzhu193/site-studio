@@ -26,6 +26,17 @@ struct HomeView: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.top, 8)
 
+                    if settings.hasGitHub, studio.site != nil, let finished = studio.finishedConcerts {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label(finished.message, systemImage: "calendar.badge.clock").font(.subheadline)
+                            Button("Move to Past") {
+                                var d = ActionDraft(); d.kind = ActionKind.movePastPerformances.rawValue
+                                draft = d; showForm = true
+                            }
+                            .buttonStyle(PillButtonStyle(prominent: false))
+                        }
+                        .card()
+                    }
                     if !settings.hasGitHub {
                         setupCard
                     } else {

@@ -120,6 +120,81 @@ final class Studio: ObservableObject {
         return (try? engine.diff(files: site.text, changes: result.changes)) ?? ""
     }
 
+    // MARK: Site check
+
+    func checkSite() -> [CheckItem] {
+        guard let site, let engine else { return [] }
+        return (try? engine.check(site.text, paths: Array(site.allPaths), today: today)) ?? []
+    }
+
+    func fixSite(_ fixes: [(id: String, text: String)]) throws -> ApplyResult {
+        guard let site, let engine else { throw StudioError("Your website hasn't been read yet.") }
+        return try engine.fix(site.text, fixes: fixes, today: today)
+    }
+
+    /// Serious problems a change would add (checked before saving or publishing).
+    func newProblems(_ result: ApplyResult) -> [String] {
+        guard let site, let engine else { return [] }
+        var after = site.text
+        var paths = site.allPaths
+        for (p, c) in result.changes {
+            paths.insert(p)
+            if let t = c.text { after[p] = t }
+        }
+        let before = Set(((try? engine.check(site.text, paths: Array(site.allPaths), today: today)) ?? []).filter { $0.level == "problem" }.map(\.message))
+        let now = ((try? engine.check(after, paths: Array(paths), today: today)) ?? []).filter { $0.level == "problem" }
+        return now.filter { !before.contains($0.message) }.map { $0.page.isEmpty ? $0.message : "\(pageName($0.page)): \($0.message)" }
+    }
+
+    var finishedConcerts: CheckItem? { checkSite().first { $0.fix == "movePast" } }
+
+    /// Tries each outside link (videos, social pages, the booking form's address) without submitting anything.
+    func checkOutsideLinks() async -> [CheckItem] {
+        guard let site, let engine, let links = try? engine.outsideLinks(site.text) else { return [] }
+        var items: [CheckItem] = []
+        await withTaskGroup(of: CheckItem?.self) { group in
+            for link in links {
+                group.addTask { await Studio.probe(link) }
+            }
+            for await item in group { if let item { items.append(item) } }
+        }
+        return items.sorted { $0.message < $1.message }
+    }
+
+    nonisolated private static func probe(_ link: OutsideLink) async -> CheckItem? {
+        let page = link.pages.first ?? ""
+        func item(_ level: String, _ msg: String) -> CheckItem {
+            CheckItem(level: level, area: "Outside links", message: msg, page: page, fix: "", safe: false, needsText: false)
+        }
+        var target = link.url
+        if !link.youtubeId.isEmpty {
+            // YouTube says whether a video still exists through its public "oEmbed" address.
+            target = "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=\(link.youtubeId)"
+        }
+        guard let url = URL(string: target) else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 12)
+        req.httpMethod = "GET" // never POST: the booking form is only looked at, not sent
+        req.setValue("Mozilla/5.0 (iPhone) SiteStudio", forHTTPHeaderField: "User-Agent")
+        do {
+            let (_, response) = try await URLSession.shared.data(for: req)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            switch status {
+            case 200..<400: return nil
+            case 404, 410:
+                if !link.youtubeId.isEmpty { return item("problem", "A video on the Recordings page is no longer on YouTube (\(link.youtubeId)).") }
+                if link.form { return item("problem", "The booking form's Formspree address doesn't exist any more, so inquiries won't arrive.") }
+                return item("problem", "This link leads to a page that doesn't exist: \(link.url)")
+            case 401, 403:
+                if !link.youtubeId.isEmpty { return item("warning", "A video (\(link.youtubeId)) may be private or blocked from other websites.") }
+                return nil // many sites (Instagram, Facebook) refuse automatic checks; that's not a broken link
+            default:
+                return nil
+            }
+        } catch {
+            return item("warning", "Couldn't reach \(link.url). It may be down, or your connection dropped.")
+        }
+    }
+
     // MARK: Saving and publishing
 
     func propose(_ draft: ActionDraft, result: ApplyResult, request: String, status: @escaping (String) -> Void) async throws -> PullRequest {

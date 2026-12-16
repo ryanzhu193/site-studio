@@ -24,6 +24,9 @@ struct WebsiteView: View {
                 if !settings.hasGitHub {
                     Section { Text("Add your GitHub token in Settings first.").foregroundStyle(Theme.soft) }
                 } else {
+                    Section {
+                        NavigationLink { CheckView() } label: { Label("Check my site", systemImage: "checkmark.shield") }
+                    } footer: { Text("Looks for broken links, house-rule slips, finished concerts and more.") }
                     liveSection
                     waitingSection
                     historySection
@@ -185,6 +188,12 @@ struct PullDetailView: View {
                     ForEach(detail.files) { f in Label(f.path, systemImage: icon(f.status)) }
                 } header: { Text("Files it changes") }
                 if let result {
+                    let problems = studio.newProblems(result)
+                    if !problems.isEmpty {
+                        Section {
+                            ForEach(problems, id: \.self) { Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).font(.footnote) }
+                        } header: { Text("Check before publishing") } footer: { Text("This change would cause these problems. You can still publish it, but it's worth fixing first.") }
+                    }
                     Section {
                         NavigationLink("See the preview") { ChangePreview(result: result) }
                     } footer: { Text("Shows the changed pages as they will look, and the exact changes.") }

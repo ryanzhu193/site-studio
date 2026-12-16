@@ -64,6 +64,20 @@ final class Engine {
         return try JSONDecoder().decode(String.self, from: call("diff", [files, changesJSON]))
     }
 
+    func check(_ files: [String: String], paths: [String], today: String) throws -> [CheckItem] {
+        try JSONDecoder().decode([CheckItem].self, from: call("check", [files, paths, today]))
+    }
+
+    /// fixes: ids from CheckItem.fix, with typed text for the ones that need it.
+    func fix(_ files: [String: String], fixes: [(id: String, text: String)], today: String) throws -> ApplyResult {
+        let list: [[String: String]] = fixes.map { ["id": $0.id, "text": $0.text] }
+        return try JSONDecoder().decode(ApplyResult.self, from: call("fix", [files, list, ["today": today]]))
+    }
+
+    func outsideLinks(_ files: [String: String]) throws -> [OutsideLink] {
+        try JSONDecoder().decode([OutsideLink].self, from: call("outsideLinks", [files]))
+    }
+
     func isoDate(_ text: String) -> String {
         (try? JSONDecoder().decode(String.self, from: call("parseDate", [text]))) ?? ""
     }

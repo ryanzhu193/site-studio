@@ -27,6 +27,10 @@ struct PreviewView: View {
                 ForEach(result.notes, id: \.self) { note in
                     Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(Theme.soft)
                 }
+                ForEach(studio.newProblems(result), id: \.self) { p in
+                    Label("This change would cause a problem: \(p)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).foregroundStyle(.red)
+                }
                 Picker("Show", selection: $mode) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
